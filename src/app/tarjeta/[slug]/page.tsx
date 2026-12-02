@@ -95,10 +95,9 @@ export default async function BusinessCardPage({ params }: Props) {
 
           <h1 className="mt-5 font-heading text-[1.75rem] font-bold leading-tight text-brand-darkRed">{card.name}</h1>
           {role && <p className="mt-1 font-serif text-xl italic text-brand-orange">{role}</p>}
-          {/* Marca y descripción en dos líneas para que no se corten en el celular */}
+          {/* La marca ya está en el logo de la portada: aquí sólo la descripción */}
           <p className="mt-3 text-[11px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-brand-teal sm:text-xs sm:tracking-[0.16em]">
-            <span className="block">Like In House</span>
-            <span className="block">{t.tagline}</span>
+            {t.tagline}
           </p>
 
           <div className="mt-8 space-y-3">
