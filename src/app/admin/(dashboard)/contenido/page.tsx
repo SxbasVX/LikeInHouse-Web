@@ -59,6 +59,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { Pagination } from "@/components/admin/pagination";
 import { formatTrpcError } from "@/lib/trpc-error";
 import { FamilySitePanel } from "@/components/admin/family-site-panel";
+import { BusinessCardsPanel } from "@/components/admin/business-cards-panel";
 import { formatDateTime, formatTimestampDate } from "@/lib/format";
 import { Pencil, Save, Plus, XCircle, CheckCircle, Trash2, StarOff, Star, EyeOff, Eye, MoreHorizontal } from "lucide-react";
 import { ImageUpload } from "@/components/ui/image-upload";
@@ -84,6 +85,7 @@ export default function ContenidoPage() {
           <TabsTrigger value="blog">Blog</TabsTrigger>
           <TabsTrigger value="contact">Mensajes</TabsTrigger>
           <TabsTrigger value="sections">Secciones Home</TabsTrigger>
+          <TabsTrigger value="cards">Tarjetas</TabsTrigger>
           <TabsTrigger value="settings">Configuración</TabsTrigger>
         </TabsList>
 
@@ -105,6 +107,10 @@ export default function ContenidoPage() {
 
         <TabsContent value="sections" className="mt-6">
           {activeTab === "sections" && <HomeSectionsSection />}
+        </TabsContent>
+
+        <TabsContent value="cards" className="mt-6">
+          {activeTab === "cards" && <BusinessCardsPanel />}
         </TabsContent>
 
         <TabsContent value="settings" className="mt-6">

@@ -1,0 +1,320 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import { Copy, Download, ExternalLink, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { trpc } from "@/lib/trpc";
+import { useToast } from "@/hooks/use-toast";
+import { formatTrpcError } from "@/lib/trpc-error";
+import { BUSINESS_CARDS_MAX, businessCardSchema, slugifyName, type BusinessCard } from "@/lib/business-cards";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { ImageUpload } from "@/components/ui/image-upload";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+
+const EMPTY: BusinessCard = {
+  slug: "",
+  name: "",
+  roleEs: "",
+  roleEn: "",
+  phone: "",
+  whatsapp: "",
+  email: "",
+  photoUrl: "",
+  active: true,
+};
+
+// Tarjetas de presentación digitales del equipo: likeinhouseperu.com/tarjeta/<enlace>.
+export function BusinessCardsPanel() {
+  const { toast } = useToast();
+  const utils = trpc.useUtils();
+  const list = trpc.content.businessCardsList.useQuery();
+  const [editing, setEditing] = useState<{ index: number | null; card: BusinessCard } | null>(null);
+  const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
+
+  const save = trpc.content.businessCardsSave.useMutation({
+    onSuccess: async () => {
+      await utils.content.businessCardsList.invalidate();
+    },
+    onError: (error) => toast({ title: "Error", description: formatTrpcError(error), variant: "destructive" }),
+  });
+
+  const cards = list.data?.cards ?? [];
+  const baseUrl = list.data?.baseUrl ?? "";
+
+  // El error ya lo muestra onError; aquí sólo se informa si se guardó.
+  async function persist(next: BusinessCard[], message: string): Promise<boolean> {
+    try {
+      await save.mutateAsync({ cards: next });
+      toast({ title: message });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Enlace copiado" });
+    } catch {
+      toast({ title: "Copia el enlace manualmente", description: text });
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 space-y-0">
+        <div>
+          <CardTitle>Tarjetas de presentación digitales</CardTitle>
+          <CardDescription className="mt-1.5 max-w-2xl">
+            Cada persona del equipo tiene su enlace (ej. likeinhouseperu.com/tarjeta/karina) con WhatsApp, llamada, correo,
+            botón para guardar el contacto y su QR. No aparecen en el menú de la web ni en Google.
+          </CardDescription>
+        </div>
+        <Button onClick={() => setEditing({ index: null, card: EMPTY })} disabled={cards.length >= BUSINESS_CARDS_MAX || list.isLoading}>
+          <Plus className="mr-2 h-4 w-4" /> Nueva tarjeta
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {list.isLoading ? (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
+          </div>
+        ) : list.error ? (
+          <p className="text-sm text-destructive">{formatTrpcError(list.error)}</p>
+        ) : cards.length === 0 ? (
+          <p className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
+            Aún no hay tarjetas. Crea la primera con &quot;Nueva tarjeta&quot;.
+          </p>
+        ) : (
+          <ul className="divide-y rounded-md border">
+            {cards.map((card, i) => {
+              const url = `${baseUrl}/${card.slug}`;
+              return (
+                <li key={card.slug} className="flex flex-wrap items-center gap-4 p-4">
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-brand-teal">
+                    {card.photoUrl ? (
+                      <Image src={card.photoUrl} alt="" fill className="object-cover" sizes="48px" />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center text-sm font-bold text-white">
+                        {card.name.slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold">{card.name}</p>
+                      {!card.active && <Badge variant="secondary">Desactivada</Badge>}
+                    </div>
+                    <p className="text-sm text-muted-foreground">{card.roleEs || "Sin cargo"}</p>
+                    <p className="truncate text-xs text-muted-foreground">{url}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="mr-2 flex items-center gap-2">
+                      <Switch
+                        id={`active-${card.slug}`}
+                        checked={card.active}
+                        disabled={save.isPending}
+                        onCheckedChange={(active) =>
+                          persist(cards.map((c, j) => (j === i ? { ...c, active } : c)), active ? "Tarjeta activada" : "Tarjeta desactivada")
+                        }
+                      />
+                      <Label htmlFor={`active-${card.slug}`} className="text-sm">Activa</Label>
+                    </div>
+                    <Button variant="outline" size="sm" asChild disabled={!card.active}>
+                      <a href={url} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink className="mr-1.5 h-4 w-4" /> Ver
+                      </a>
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => copy(url)}>
+                      <Copy className="mr-1.5 h-4 w-4" /> Copiar enlace
+                    </Button>
+                    {card.active && (
+                      <>
+                        <Button variant="outline" size="sm" asChild>
+                          <a href={`${url}/qr?download`} download>
+                            <Download className="mr-1.5 h-4 w-4" /> QR (PNG)
+                          </a>
+                        </Button>
+                        <Button variant="outline" size="sm" asChild>
+                          <a href={`${url}/qr?format=svg&download`} download title="Para imprenta: se amplía sin perder calidad">
+                            <Download className="mr-1.5 h-4 w-4" /> QR (SVG)
+                          </a>
+                        </Button>
+                      </>
+                    )}
+                    <Button variant="ghost" size="icon" aria-label={`Editar ${card.name}`} onClick={() => setEditing({ index: i, card })}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" aria-label={`Eliminar ${card.name}`} onClick={() => setDeleteIndex(i)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {cards.some((c) => !c.active) && (
+          <p className="mt-3 text-xs text-muted-foreground">Las tarjetas desactivadas muestran &quot;página no encontrada&quot; y su QR deja de funcionar hasta que las actives.</p>
+        )}
+      </CardContent>
+
+      {editing && (
+        <BusinessCardDialog
+          initial={editing.card}
+          isNew={editing.index === null}
+          baseUrl={baseUrl}
+          takenSlugs={cards.filter((_, j) => j !== editing.index).map((c) => c.slug)}
+          isSaving={save.isPending}
+          onClose={() => setEditing(null)}
+          onSave={async (card) => {
+            const next = editing.index === null ? [...cards, card] : cards.map((c, j) => (j === editing.index ? card : c));
+            if (await persist(next, editing.index === null ? "Tarjeta creada" : "Tarjeta guardada")) setEditing(null);
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={deleteIndex !== null}
+        onOpenChange={(o) => !o && setDeleteIndex(null)}
+        title="¿Eliminar esta tarjeta?"
+        description="Su enlace y su QR dejarán de funcionar. Si sólo quieres pausarla, mejor desactívala."
+        confirmLabel="Eliminar"
+        destructive
+        isPending={save.isPending}
+        onConfirm={async () => {
+          if (deleteIndex === null) return;
+          if (await persist(cards.filter((_, j) => j !== deleteIndex), "Tarjeta eliminada")) setDeleteIndex(null);
+        }}
+      />
+    </Card>
+  );
+}
+
+function BusinessCardDialog({
+  initial,
+  isNew,
+  baseUrl,
+  takenSlugs,
+  isSaving,
+  onClose,
+  onSave,
+}: {
+  initial: BusinessCard;
+  isNew: boolean;
+  baseUrl: string;
+  takenSlugs: string[];
+  isSaving: boolean;
+  onClose: () => void;
+  onSave: (card: BusinessCard) => Promise<void>;
+}) {
+  const [card, setCard] = useState<BusinessCard>(initial);
+  // Al crear, el enlace sigue al nombre hasta que alguien lo edite a mano.
+  const [slugTouched, setSlugTouched] = useState(!isNew);
+  const [errors, setErrors] = useState<Partial<Record<keyof BusinessCard, string>>>({});
+
+  const set = <K extends keyof BusinessCard>(key: K, value: BusinessCard[K]) =>
+    setCard((c) => {
+      const next = { ...c, [key]: value };
+      if (key === "name" && !slugTouched) next.slug = slugifyName(String(value));
+      return next;
+    });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = businessCardSchema.safeParse(card);
+    const nextErrors: typeof errors = {};
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof BusinessCard;
+        nextErrors[key] ??= issue.message;
+      }
+    } else if (takenSlugs.includes(parsed.data.slug)) {
+      nextErrors.slug = "Ese enlace ya lo usa otra tarjeta";
+    }
+    if (!card.phone.trim() && !card.whatsapp.trim() && !card.email.trim()) {
+      nextErrors.phone = "Pon al menos un celular, WhatsApp o correo";
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0 || !parsed.success) return;
+    await onSave(parsed.data);
+  }
+
+  const field = (key: keyof BusinessCard, label: string, props: React.ComponentProps<typeof Input> = {}, hint?: string) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={`card-${key}`}>{label}</Label>
+      <Input
+        id={`card-${key}`}
+        value={String(card[key] ?? "")}
+        onChange={(e) => {
+          if (key === "slug") setSlugTouched(true);
+          set(key, e.target.value as never);
+        }}
+        aria-invalid={!!errors[key]}
+        {...props}
+      />
+      {errors[key] ? <p className="text-xs text-destructive">{errors[key]}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
+  );
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <form onSubmit={submit} noValidate>
+          <DialogHeader>
+            <DialogTitle>{isNew ? "Nueva tarjeta" : `Editar tarjeta de ${initial.name}`}</DialogTitle>
+            <DialogDescription>Los datos se ven en la tarjeta y en el contacto que se guarda en el teléfono.</DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-6 grid gap-6 sm:grid-cols-[200px_1fr]">
+            <div className="space-y-1.5">
+              <Label>Foto</Label>
+              <ImageUpload
+                value={card.photoUrl}
+                disabled={isSaving}
+                onChange={(url) => set("photoUrl", url)}
+                onRemove={() => set("photoUrl", "")}
+              />
+              <p className="text-xs text-muted-foreground">Cuadrada, con la cara centrada. Si no hay, se muestran las iniciales.</p>
+            </div>
+
+            <div className="space-y-4">
+              {field("name", "Nombre y apellido", { placeholder: "Karina López", autoComplete: "off" })}
+              {field("slug", "Enlace", { placeholder: "karina" }, `${baseUrl}/${card.slug || "…"}`)}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {field("roleEs", "Cargo (español)", { placeholder: "Asesora de viajes" })}
+                {field("roleEn", "Cargo (inglés)", { placeholder: "Travel advisor" }, "Se muestra si el teléfono está en inglés")}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {field("phone", "Celular", { placeholder: "+51 913 406 888", inputMode: "tel" })}
+                {field("whatsapp", "WhatsApp", { placeholder: "Igual que el celular", inputMode: "tel" }, "Déjalo vacío si es el mismo número")}
+              </div>
+              {field("email", "Correo", { placeholder: "karina@likeinhouseperu.com", type: "email", inputMode: "email" })}
+              <div className="flex items-center gap-2">
+                <Switch id="card-active" checked={card.active} onCheckedChange={(v) => set("active", v)} />
+                <Label htmlFor="card-active">Tarjeta activa</Label>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="mt-6">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isNew ? "Crear tarjeta" : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

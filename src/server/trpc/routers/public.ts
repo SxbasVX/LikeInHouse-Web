@@ -1,3 +1,4 @@
+import { BUSINESS_CARDS_SETTING_KEY } from "@/lib/business-cards";
 import { z } from "zod";
 import { router, publicProcedure, rateLimitedProcedure } from "../trpc";
 import { RATE_LIMITS } from "@/server/lib/rate-limit";
@@ -214,8 +215,9 @@ export const publicRouter = router({
 
   // Settings públicos
   settings: publicProcedure.query(async () => {
-    // El token de vista previa de la web familiar es secreto: no sale al navegador.
-    const { [FAMILY_PREVIEW_TOKEN_KEY]: _secret, ...settings } = await getCachedSettings();
+    // El token de vista previa de la web familiar es secreto: no sale al navegador. Las tarjetas
+    // del equipo (incluidas las desactivadas) tampoco: cada una se ve sólo en su propio enlace.
+    const { [FAMILY_PREVIEW_TOKEN_KEY]: _secret, [BUSINESS_CARDS_SETTING_KEY]: _cards, ...settings } = await getCachedSettings();
     return settings;
   }),
 

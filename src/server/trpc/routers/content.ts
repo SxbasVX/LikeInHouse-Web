@@ -15,6 +15,13 @@ import {
   parseFamilySiteImages,
   parseFamilySiteSetting,
 } from "@/lib/family-site";
+import {
+  BUSINESS_CARD_ROUTE,
+  BUSINESS_CARDS_SETTING_KEY,
+  businessCardsSchema,
+  parseBusinessCards,
+} from "@/lib/business-cards";
+import { getBaseUrl } from "@/lib/seo";
 
 const familyPhotoUrl = z.string().url().startsWith("https://").max(1000);
 
@@ -312,10 +319,29 @@ export const contentRouter = router({
   settingsList: protectedProcedure.query(async ({ ctx }) => {
     // La web familiar se maneja con su propia tarjeta; su token de vista previa no se lista aquí.
     return ctx.db.setting.findMany({
-      where: { key: { notIn: [FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY] } },
+      where: { key: { notIn: [FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY, BUSINESS_CARDS_SETTING_KEY] } },
       orderBy: { key: "asc" },
     });
   }),
+
+  // ===== Tarjetas de presentación digitales =====
+  businessCardsList: adminOrMarketing.query(async ({ ctx }) => {
+    const row = await ctx.db.setting.findUnique({ where: { key: BUSINESS_CARDS_SETTING_KEY } });
+    return { cards: parseBusinessCards(row?.value), baseUrl: `${getBaseUrl()}${BUSINESS_CARD_ROUTE}` };
+  }),
+
+  // Guarda la lista completa (crear, editar, ordenar, activar y borrar pasan por aquí).
+  businessCardsSave: adminOrMarketing
+    .input(z.object({ cards: businessCardsSchema }))
+    .mutation(async ({ ctx, input }) => {
+      await ctx.db.setting.upsert({
+        where: { key: BUSINESS_CARDS_SETTING_KEY },
+        create: { key: BUSINESS_CARDS_SETTING_KEY, value: input.cards },
+        update: { value: input.cards },
+      });
+      revalidateTag(CACHE_TAGS.settings);
+      return { cards: input.cards };
+    }),
 
   // ===== Web familiar (borrador hasta que se apruebe) =====
   familySiteStatus: roleProtectedProcedure(["ADMIN", "MARKETING"]).query(async ({ ctx }) => {
@@ -399,7 +425,8 @@ export const contentRouter = router({
   settingUpsert: roleProtectedProcedure(["ADMIN"])
     .input(z.object({
       key: z.string().min(1).max(100).regex(/^[a-zA-Z0-9_.:-]+$/, "Clave inválida")
-        .refine((k) => ![FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY].includes(k), "Esta clave se maneja desde la tarjeta Web familiar"),
+        .refine((k) => ![FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY].includes(k), "Esta clave se maneja desde la tarjeta Web familiar")
+        .refine((k) => k !== BUSINESS_CARDS_SETTING_KEY, "Esta clave se maneja desde Contenido > Tarjetas"),
       value: z.unknown().refine(
         (val) => {
           try { return JSON.stringify(val).length <= 10000; } catch { return false; }

@@ -3,6 +3,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
 import { FAMILY_ROUTE_PREFIX, getFamilyBaseUrl, isFamilyHost } from "./lib/family-site";
+import { BUSINESS_CARD_ROUTE } from "./lib/business-cards";
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -56,6 +57,11 @@ function familyMiddleware(request: NextRequest, host: string) {
 
 export default async function middleware(request: NextRequest) {
   const { pathname, hostname } = request.nextUrl;
+
+  // Tarjetas de presentación del equipo: páginas sueltas, sin idioma en la URL ni menú de la web.
+  if (pathname === BUSINESS_CARD_ROUTE || pathname.startsWith(`${BUSINESS_CARD_ROUTE}/`)) {
+    return NextResponse.next();
+  }
 
   // El host real llega en las cabeceras (nextUrl.hostname puede quedar como "localhost" detrás de un proxy o en `next start`).
   const requestHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || hostname;
