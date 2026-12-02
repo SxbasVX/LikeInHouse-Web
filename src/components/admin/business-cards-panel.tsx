@@ -2,11 +2,18 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Copy, Download, ExternalLink, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useToast } from "@/hooks/use-toast";
 import { formatTrpcError } from "@/lib/trpc-error";
-import { BUSINESS_CARDS_MAX, businessCardSchema, slugifyName, type BusinessCard } from "@/lib/business-cards";
+import {
+  BUSINESS_CARD_PHONES_MAX,
+  BUSINESS_CARDS_MAX,
+  businessCardSchema,
+  formatPhone,
+  slugifyName,
+  type BusinessCard,
+} from "@/lib/business-cards";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,8 +29,8 @@ const EMPTY: BusinessCard = {
   name: "",
   roleEs: "",
   roleEn: "",
-  phone: "",
-  whatsapp: "",
+  phones: [],
+  whatsapps: [],
   email: "",
   photoUrl: "",
   active: true,
@@ -116,7 +123,9 @@ export function BusinessCardsPanel() {
                       <p className="font-semibold">{card.name}</p>
                       {!card.active && <Badge variant="secondary">Desactivada</Badge>}
                     </div>
-                    <p className="text-sm text-muted-foreground">{card.roleEs || "Sin cargo"}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {[card.roleEs || "Sin cargo", ...card.phones.map(formatPhone)].join(" · ")}
+                    </p>
                     <p className="truncate text-xs text-muted-foreground">{url}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -252,8 +261,9 @@ function BusinessCardDialog({
     } else if (takenSlugs.includes(parsed.data.slug)) {
       nextErrors.slug = "Ese enlace ya lo usa otra tarjeta";
     }
-    if (!card.phone.trim() && !card.whatsapp.trim() && !card.email.trim()) {
-      nextErrors.phone = "Pon al menos un celular, WhatsApp o correo";
+    const hasNumber = [...card.phones, ...card.whatsapps].some((n) => n.trim());
+    if (!hasNumber && !card.email.trim()) {
+      nextErrors.phones = "Pon al menos un celular, WhatsApp o correo";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || !parsed.success) return;
@@ -307,8 +317,24 @@ function BusinessCardDialog({
                 {field("roleEn", "Cargo (inglés)", { placeholder: "Travel advisor" }, "Se muestra si el teléfono está en inglés")}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                {field("phone", "Celular", { placeholder: "+51 913 406 888", inputMode: "tel" })}
-                {field("whatsapp", "WhatsApp", { placeholder: "Igual que el celular", inputMode: "tel" }, "Déjalo vacío si es el mismo número")}
+                <PhoneListField
+                  id="card-phones"
+                  label="Celulares"
+                  placeholder="+51 913 406 888"
+                  values={card.phones}
+                  onChange={(v) => set("phones", v)}
+                  error={errors.phones}
+                  hint="El primero es el principal."
+                />
+                <PhoneListField
+                  id="card-whatsapps"
+                  label="WhatsApp"
+                  placeholder="Igual que el celular"
+                  values={card.whatsapps}
+                  onChange={(v) => set("whatsapps", v)}
+                  error={errors.whatsapps}
+                  hint="Vacío: se usa el primer celular."
+                />
               </div>
               {field("email", "Correo", { placeholder: "karina@likeinhouseperu.com", type: "email", inputMode: "email" })}
               <div className="flex items-center gap-2">
@@ -330,5 +356,61 @@ function BusinessCardDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Varios números: siempre hay al menos una casilla; "Agregar otro" suma hasta el máximo.
+function PhoneListField({
+  id,
+  label,
+  placeholder,
+  values,
+  onChange,
+  error,
+  hint,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  values: string[];
+  onChange: (values: string[]) => void;
+  error?: string;
+  hint?: string;
+}) {
+  const rows = values.length > 0 ? values : [""];
+  const update = (i: number, value: string) => onChange(rows.map((v, j) => (j === i ? value : v)));
+  const remove = (i: number) => onChange(rows.filter((_, j) => j !== i));
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={`${id}-0`}>{label}</Label>
+      <div className="space-y-2">
+        {rows.map((value, i) => (
+          <div key={i} className="flex gap-2">
+            <Input
+              id={`${id}-${i}`}
+              value={value}
+              placeholder={i === 0 ? placeholder : "Otro número"}
+              inputMode="tel"
+              autoComplete="off"
+              aria-label={i === 0 ? undefined : `${label} ${i + 1}`}
+              aria-invalid={!!error}
+              onChange={(e) => update(i, e.target.value)}
+            />
+            {(rows.length > 1 || value) && (
+              <Button type="button" variant="ghost" size="icon" aria-label={`Quitar ${label.toLowerCase()} ${i + 1}`} onClick={() => remove(i)}>
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+      {rows.length < BUSINESS_CARD_PHONES_MAX && rows[rows.length - 1]?.trim() && (
+        <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => onChange([...rows, ""])}>
+          <Plus className="mr-1 h-3.5 w-3.5" /> Agregar otro número
+        </Button>
+      )}
+      {error ? <p className="text-xs text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
   );
 }

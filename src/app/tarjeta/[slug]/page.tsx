@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, Mail, Phone, UserPlus } from "lucide-react";
-import { BUSINESS_CARD_ROUTE, telHref, whatsappHref } from "@/lib/business-cards";
+import { BUSINESS_CARD_ROUTE, cardWhatsapps, formatPhone, telHref, whatsappHref } from "@/lib/business-cards";
 import { getBaseUrl } from "@/lib/seo";
 import { DEFAULT_HERO_IMAGE } from "@/lib/site-images";
 import { getActiveBusinessCard, getSocialLinks } from "@/server/lib/business-cards";
@@ -58,8 +58,17 @@ export default async function BusinessCardPage({ params }: Props) {
   const role = (locale === "en" && card.roleEn) || card.roleEs;
   const baseUrl = getBaseUrl();
   const cardUrl = `${baseUrl}${BUSINESS_CARD_ROUTE}/${card.slug}`;
-  const wa = whatsappHref(card.whatsapp || card.phone, t.whatsappText);
-  const tel = telHref(card.phone || card.whatsapp);
+  // Con un solo número el botón lleva el texto corto; con varios, cada botón muestra su número.
+  const was = cardWhatsapps(card).flatMap((n) => {
+    const href = whatsappHref(n, t.whatsappText);
+    return href ? [{ href, number: formatPhone(n) }] : [];
+  });
+  const tels = card.phones.flatMap((n) => {
+    const href = telHref(n);
+    return href ? [{ href, number: formatPhone(n) }] : [];
+  });
+  // Un celular y correo van lado a lado; con varios celulares cada uno ocupa su fila.
+  const callsInline = tels.length <= 1;
   const socials = await getSocialLinks();
   const qr = await qrSvg(cardUrl);
 
@@ -101,21 +110,27 @@ export default async function BusinessCardPage({ params }: Props) {
           </p>
 
           <div className="mt-8 space-y-3">
-            {wa && (
-              <a href={wa} target="_blank" rel="noopener noreferrer" className={`${btnBase} bg-brand-orange text-white shadow-[0_8px_20px_-10px_rgb(var(--brand-orange-rgb)/0.8)] hover:bg-brand-darkRed`}>
-                {t.whatsapp}
+            {was.map(({ href, number }) => (
+              <a key={href} href={href} target="_blank" rel="noopener noreferrer" className={`${btnBase} bg-brand-orange text-white shadow-[0_8px_20px_-10px_rgb(var(--brand-orange-rgb)/0.8)] hover:bg-brand-darkRed`}>
+                {was.length > 1 ? (
+                  <span>
+                    WhatsApp <span className="font-normal opacity-90">· {number}</span>
+                  </span>
+                ) : (
+                  t.whatsapp
+                )}
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </a>
-            )}
+            ))}
 
-            {(tel || card.email) && (
-              <div className={`grid gap-3 ${tel && card.email ? "grid-cols-2" : "grid-cols-1"}`}>
-                {tel && (
-                  <a href={tel} className={`${btnBase} border border-gray-200 bg-white text-brand-darkRed hover:border-brand-darkRed`}>
+            {(tels.length > 0 || card.email) && (
+              <div className={`grid gap-3 ${callsInline && tels.length === 1 && card.email ? "grid-cols-2" : "grid-cols-1"}`}>
+                {tels.map(({ href, number }) => (
+                  <a key={href} href={href} className={`${btnBase} border border-gray-200 bg-white text-brand-darkRed hover:border-brand-darkRed`}>
                     <Phone className="h-4 w-4" aria-hidden="true" />
-                    {t.call}
+                    {callsInline ? t.call : <span>{t.call} <span className="font-normal text-gray-500">· {number}</span></span>}
                   </a>
-                )}
+                ))}
                 {card.email && (
                   <a href={`mailto:${card.email}`} className={`${btnBase} border border-gray-200 bg-white text-brand-darkRed hover:border-brand-darkRed`}>
                     <Mail className="h-4 w-4" aria-hidden="true" />

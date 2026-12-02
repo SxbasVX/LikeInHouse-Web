@@ -14,7 +14,39 @@ export function canManageBusinessCards(email: string | null | undefined): boolea
 
 const optionalText = (max: number) => z.string().trim().max(max).default("");
 
-export const businessCardSchema = z.object({
+export const BUSINESS_CARD_PHONES_MAX = 4;
+
+// Separa números escritos juntos en una misma casilla ("913 406 888 | 982 875 310").
+export function splitPhones(raw: string): string[] {
+  return raw.split(/\s*(?:[|/,;]|\sy\s|\sor\s)\s*/i).map((n) => n.trim()).filter(Boolean);
+}
+
+// Lista de números: se separan los escritos juntos y se descartan los vacíos y los repetidos.
+const phoneList = z
+  .array(z.string().trim().max(60))
+  .default([])
+  .transform((list) => {
+    const seen = new Set<string>();
+    return list.flatMap(splitPhones).filter((n) => {
+      const digits = phoneDigits(n);
+      if (!digits || seen.has(digits)) return false;
+      seen.add(digits);
+      return true;
+    });
+  })
+  .pipe(z.array(z.string().max(30, "Número demasiado largo")).max(BUSINESS_CARD_PHONES_MAX, `Máximo ${BUSINESS_CARD_PHONES_MAX} números`));
+
+// Las primeras tarjetas guardaban un solo número en `phone`/`whatsapp`: se pasan a listas.
+function upgradeLegacyCard(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const { phone, whatsapp, ...rest } = value as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...rest };
+  if (out.phones === undefined && typeof phone === "string") out.phones = [phone];
+  if (out.whatsapps === undefined && typeof whatsapp === "string") out.whatsapps = [whatsapp];
+  return out;
+}
+
+const businessCardObject = z.object({
   slug: z
     .string()
     .trim()
@@ -24,14 +56,29 @@ export const businessCardSchema = z.object({
   name: z.string().trim().min(2, "Escribe el nombre").max(80),
   roleEs: optionalText(80),
   roleEn: optionalText(80),
-  phone: optionalText(30),
-  whatsapp: optionalText(30),
+  phones: phoneList,
+  // Vacío = se usa el primer celular para WhatsApp.
+  whatsapps: phoneList,
   email: z.union([z.literal(""), z.string().trim().email("Correo inválido").max(120)]).default(""),
   photoUrl: z.union([z.literal(""), z.string().url().startsWith("https://").max(1000)]).default(""),
   active: z.boolean().default(true),
 });
 
-export type BusinessCard = z.infer<typeof businessCardSchema>;
+export const businessCardSchema = z.preprocess(upgradeLegacyCard, businessCardObject);
+
+export type BusinessCard = z.infer<typeof businessCardObject>;
+
+// Números para WhatsApp: los propios, o el primer celular si no se puso ninguno.
+export function cardWhatsapps(card: Pick<BusinessCard, "phones" | "whatsapps">): string[] {
+  return card.whatsapps.length > 0 ? card.whatsapps : card.phones.slice(0, 1);
+}
+
+// "+51 913 406 888" para celulares peruanos; el resto, "+" y los dígitos.
+export function formatPhone(raw: string): string {
+  const digits = phoneDigits(raw);
+  if (digits.length === 11 && digits.startsWith("519")) return `+51 ${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8)}`;
+  return digits ? `+${digits}` : raw;
+}
 
 export const businessCardsSchema = z
   .array(businessCardSchema)
@@ -117,10 +164,11 @@ export function buildVCard(
     `ORG:${escapeVCard(opts.company)}`,
   ];
   if (card.roleEs) lines.push(`TITLE:${escapeVCard(card.roleEs)}`);
-  const phone = phoneDigits(card.phone);
-  const whatsapp = phoneDigits(card.whatsapp);
-  if (phone) lines.push(`TEL;TYPE=CELL,VOICE:+${phone}`);
-  if (whatsapp && whatsapp !== phone) lines.push(`TEL;TYPE=CELL:+${whatsapp}`);
+  const phones = card.phones.map(phoneDigits).filter(Boolean);
+  phones.forEach((digits, i) => lines.push(`TEL;TYPE=CELL,VOICE${i === 0 ? ",PREF" : ""}:+${digits}`));
+  for (const digits of card.whatsapps.map(phoneDigits)) {
+    if (digits && !phones.includes(digits)) lines.push(`TEL;TYPE=CELL:+${digits}`);
+  }
   if (card.email) lines.push(`EMAIL;TYPE=INTERNET,WORK:${card.email}`);
   lines.push(`URL:${opts.website}`);
   lines.push(`NOTE:${escapeVCard(`Tarjeta digital: ${opts.cardUrl}`)}`);
