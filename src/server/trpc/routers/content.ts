@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { revalidateTag } from "next/cache";
@@ -19,6 +20,7 @@ import {
   BUSINESS_CARD_ROUTE,
   BUSINESS_CARDS_SETTING_KEY,
   businessCardsSchema,
+  canManageBusinessCards,
   parseBusinessCards,
 } from "@/lib/business-cards";
 import { getBaseUrl } from "@/lib/seo";
@@ -30,6 +32,19 @@ const familyPreviewUrl = (token: string) =>
 
 const adminOrMarketing = roleProtectedProcedure(["ADMIN", "MARKETING"]);
 const adminOrSales = roleProtectedProcedure(["ADMIN", "SALES"]);
+
+// El correo se lee de la base (no de la sesión) para que un cambio de cuenta aplique al instante.
+async function userCanManageCards(ctx: { db: PrismaClient; user: { id: string } }) {
+  const row = await ctx.db.user.findUnique({ where: { id: ctx.user.id }, select: { email: true } });
+  return canManageBusinessCards(row?.email);
+}
+
+const businessCardsManager = protectedProcedure.use(async ({ ctx, next }) => {
+  if (!(await userCanManageCards(ctx))) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Sólo la cuenta de desarrollo puede modificar las tarjetas" });
+  }
+  return next({ ctx });
+});
 
 export const contentRouter = router({
   // ===== FAQs =====
@@ -325,13 +340,18 @@ export const contentRouter = router({
   }),
 
   // ===== Tarjetas de presentación digitales =====
-  businessCardsList: adminOrMarketing.query(async ({ ctx }) => {
+  // DEVELOPER: la cuenta de desarrollo las administra desde /admin/dev/tarjetas.
+  businessCardsList: roleProtectedProcedure(["ADMIN", "MARKETING", "DEVELOPER"]).query(async ({ ctx }) => {
     const row = await ctx.db.setting.findUnique({ where: { key: BUSINESS_CARDS_SETTING_KEY } });
-    return { cards: parseBusinessCards(row?.value), baseUrl: `${getBaseUrl()}${BUSINESS_CARD_ROUTE}` };
+    return {
+      cards: parseBusinessCards(row?.value),
+      baseUrl: `${getBaseUrl()}${BUSINESS_CARD_ROUTE}`,
+      canEdit: await userCanManageCards(ctx),
+    };
   }),
 
   // Guarda la lista completa (crear, editar, ordenar, activar y borrar pasan por aquí).
-  businessCardsSave: adminOrMarketing
+  businessCardsSave: businessCardsManager
     .input(z.object({ cards: businessCardsSchema }))
     .mutation(async ({ ctx, input }) => {
       await ctx.db.setting.upsert({

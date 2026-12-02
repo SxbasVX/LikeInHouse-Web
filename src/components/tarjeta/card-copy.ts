@@ -18,7 +18,7 @@ export const CARD_COPY = {
     share: "Compartir tarjeta",
     copied: "Enlace copiado",
     scan: "Escanea para guardar esta tarjeta",
-    tagline: "Agencia de viajes en Perú",
+    tagline: "Tour operadora y agencia de viajes en Perú",
   },
   en: {
     whatsapp: "Message me on WhatsApp",
@@ -30,6 +30,6 @@ export const CARD_COPY = {
     share: "Share card",
     copied: "Link copied",
     scan: "Scan to save this card",
-    tagline: "Travel agency in Peru",
+    tagline: "Tour operator & travel agency in Peru",
   },
 } as const;

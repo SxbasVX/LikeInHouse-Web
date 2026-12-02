@@ -5,6 +5,12 @@ import { z } from "zod";
 export const BUSINESS_CARDS_SETTING_KEY = "businessCards";
 export const BUSINESS_CARDS_MAX = 30;
 export const BUSINESS_CARD_ROUTE = "/tarjeta";
+// Única cuenta que puede crear, editar, activar o borrar tarjetas (el resto del panel sólo las ve).
+export const BUSINESS_CARDS_MANAGER_EMAIL = "desarrollador@likeinhouseperu.com";
+
+export function canManageBusinessCards(email: string | null | undefined): boolean {
+  return !!email && email.trim().toLowerCase() === BUSINESS_CARDS_MANAGER_EMAIL;
+}
 
 const optionalText = (max: number) => z.string().trim().max(max).default("");
 

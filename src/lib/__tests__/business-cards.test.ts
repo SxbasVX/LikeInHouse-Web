@@ -49,3 +49,13 @@ describe("tarjetas de presentación", () => {
     expect(vcf.endsWith("END:VCARD\r\n")).toBe(true);
   });
 });
+
+describe("quién puede modificar las tarjetas", () => {
+  it("sólo la cuenta de desarrollo, sin importar mayúsculas o espacios", async () => {
+    const { canManageBusinessCards } = await import("../business-cards");
+    expect(canManageBusinessCards(" Desarrollador@LikeInHousePeru.com ")).toBe(true);
+    expect(canManageBusinessCards("admin@likeinhouseperu.com")).toBe(false);
+    expect(canManageBusinessCards("desarrollador@likeinhouseperu.com.evil.com")).toBe(false);
+    expect(canManageBusinessCards(null)).toBe(false);
+  });
+});

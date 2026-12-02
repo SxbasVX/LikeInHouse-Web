@@ -46,6 +46,8 @@ export function BusinessCardsPanel() {
 
   const cards = list.data?.cards ?? [];
   const baseUrl = list.data?.baseUrl ?? "";
+  // Sólo desarrollador@likeinhouseperu.com edita; el servidor también lo exige.
+  const canEdit = list.data?.canEdit ?? false;
 
   // El error ya lo muestra onError; aquí sólo se informa si se guardó.
   async function persist(next: BusinessCard[], message: string): Promise<boolean> {
@@ -77,9 +79,11 @@ export function BusinessCardsPanel() {
             botón para guardar el contacto y su QR. No aparecen en el menú de la web ni en Google.
           </CardDescription>
         </div>
-        <Button onClick={() => setEditing({ index: null, card: EMPTY })} disabled={cards.length >= BUSINESS_CARDS_MAX || list.isLoading}>
-          <Plus className="mr-2 h-4 w-4" /> Nueva tarjeta
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setEditing({ index: null, card: EMPTY })} disabled={cards.length >= BUSINESS_CARDS_MAX}>
+            <Plus className="mr-2 h-4 w-4" /> Nueva tarjeta
+          </Button>
+        )}
       </CardHeader>
       <CardContent>
         {list.isLoading ? (
@@ -90,7 +94,7 @@ export function BusinessCardsPanel() {
           <p className="text-sm text-destructive">{formatTrpcError(list.error)}</p>
         ) : cards.length === 0 ? (
           <p className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-            Aún no hay tarjetas. Crea la primera con &quot;Nueva tarjeta&quot;.
+            {canEdit ? <>Aún no hay tarjetas. Crea la primera con &quot;Nueva tarjeta&quot;.</> : "Aún no hay tarjetas."}
           </p>
         ) : (
           <ul className="divide-y rounded-md border">
@@ -116,6 +120,7 @@ export function BusinessCardsPanel() {
                     <p className="truncate text-xs text-muted-foreground">{url}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {canEdit && (
                     <div className="mr-2 flex items-center gap-2">
                       <Switch
                         id={`active-${card.slug}`}
@@ -127,6 +132,7 @@ export function BusinessCardsPanel() {
                       />
                       <Label htmlFor={`active-${card.slug}`} className="text-sm">Activa</Label>
                     </div>
+                    )}
                     <Button variant="outline" size="sm" asChild disabled={!card.active}>
                       <a href={url} target="_blank" rel="noopener noreferrer">
                         <ExternalLink className="mr-1.5 h-4 w-4" /> Ver
@@ -149,24 +155,31 @@ export function BusinessCardsPanel() {
                         </Button>
                       </>
                     )}
-                    <Button variant="ghost" size="icon" aria-label={`Editar ${card.name}`} onClick={() => setEditing({ index: i, card })}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" aria-label={`Eliminar ${card.name}`} onClick={() => setDeleteIndex(i)}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    {canEdit && (
+                      <>
+                        <Button variant="ghost" size="icon" aria-label={`Editar ${card.name}`} onClick={() => setEditing({ index: i, card })}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" aria-label={`Eliminar ${card.name}`} onClick={() => setDeleteIndex(i)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </li>
               );
             })}
           </ul>
         )}
+        {!canEdit && cards.length > 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">Sólo la cuenta desarrollador@likeinhouseperu.com puede crear o modificar tarjetas.</p>
+        )}
         {cards.some((c) => !c.active) && (
           <p className="mt-3 text-xs text-muted-foreground">Las tarjetas desactivadas muestran &quot;página no encontrada&quot; y su QR deja de funcionar hasta que las actives.</p>
         )}
       </CardContent>
 
-      {editing && (
+      {canEdit && editing && (
         <BusinessCardDialog
           initial={editing.card}
           isNew={editing.index === null}
@@ -265,8 +278,9 @@ function BusinessCardDialog({
   );
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+    // modal={false}: el widget de Cloudinary abre su propio iframe y un modal bloquearía sus clics.
+    <Dialog open modal={false} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" onInteractOutside={(e) => e.preventDefault()}>
         <form onSubmit={submit} noValidate>
           <DialogHeader>
             <DialogTitle>{isNew ? "Nueva tarjeta" : `Editar tarjeta de ${initial.name}`}</DialogTitle>
