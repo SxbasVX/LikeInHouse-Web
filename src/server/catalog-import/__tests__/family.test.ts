@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { draftCreateData } from "../draft";
 import { suggestFamilyAges, withFamilyMark } from "../family";
 import { candidateJsonSchema } from "../prompt";
-import { DOCUMENT_ONLY_FIELDS } from "../enrichment";
+import { DOCUMENT_ONLY_FIELDS, mergeEnrichment } from "../enrichment";
 import { validateCatalogTour } from "../validator";
 import { isBlockingIssue } from "../severity";
 import { readyCandidate } from "./fixtures";
@@ -15,6 +15,12 @@ describe("importador: web familiar", () => {
     expect(suggestFamilyAges([tier("Adulto", 12, null), tier("Niño", 3, 11)])).toEqual({ minAge: 3, recommendedAgeMin: 3, recommendedAgeMax: 11 });
     expect(suggestFamilyAges([tier("Adulto", 18, null), tier("Niño", 5, 12), tier("Infante", 0, 4)])).toEqual({ minAge: 0, recommendedAgeMin: 0, recommendedAgeMax: 12 });
     expect(suggestFamilyAges([tier("Adulto", null, null)])).toEqual({ minAge: null, recommendedAgeMin: null, recommendedAgeMax: null });
+    // Tarifas de adulto, jubilado o "sólo tope" no dicen nada de los niños.
+    expect(suggestFamilyAges([tier("Adulto", null, null), tier("Jubilado", 65, null)])).toEqual({ minAge: null, recommendedAgeMin: null, recommendedAgeMax: null });
+    expect(suggestFamilyAges([tier("Adulto", 18, null)])).toEqual({ minAge: null, recommendedAgeMin: null, recommendedAgeMax: null });
+    expect(suggestFamilyAges([tier("Adulto", null, 64), tier("Senior", 65, null)])).toEqual({ minAge: null, recommendedAgeMin: null, recommendedAgeMax: null });
+    // Una tarifa de niño sin edad mínima no se convierte en "desde 0".
+    expect(suggestFamilyAges([tier("Adulto", 12, null), tier("Niño", null, 11)])).toEqual({ minAge: null, recommendedAgeMin: null, recommendedAgeMax: 11 });
   });
 
   it("'Crear listos' con Familia marca los no decididos y respeta lo que se decidió en la revisión", () => {
@@ -41,5 +47,9 @@ describe("importador: web familiar", () => {
   it("el modelo nunca decide Familia: no está en su esquema y Claude no puede cambiarlo", () => {
     expect(JSON.parse(candidateJsonSchema()).properties).not.toHaveProperty("family");
     expect(DOCUMENT_ONLY_FIELDS).toContain("family");
+    // Una "family" mal formada de Claude no invalida el resto de su mejora y nunca se aplica.
+    const merged = mergeEnrichment(readyCandidate(), { family: true, nameEs: "Nombre mejorado" }, []);
+    expect("candidate" in merged && merged.candidate.family).toBeUndefined();
+    expect("candidate" in merged && merged.candidate.nameEs).toBe("Nombre mejorado");
   });
 });

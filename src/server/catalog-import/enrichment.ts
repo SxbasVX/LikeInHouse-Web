@@ -52,7 +52,9 @@ export function mergeEnrichment(original: CatalogTourCandidate, proposedRaw: unk
   { candidate: CatalogTourCandidate; changes: CandidateChange[] } | { error: string } {
   // Claude returns only the keys it changed (older replies carry the whole candidate; both are a patch over the original).
   if (typeof proposedRaw !== "object" || proposedRaw === null || Array.isArray(proposedRaw)) return { error: "candidate: se esperaba un objeto." };
-  const parsed = catalogTourCandidateSchema.safeParse({ ...original, ...proposedRaw });
+  // Familia es decisión humana: lo que Claude mande ahí se ignora sin invalidar el resto de la mejora.
+  const { family: _ignored, ...proposed } = proposedRaw as Record<string, unknown>;
+  const parsed = catalogTourCandidateSchema.safeParse({ ...original, ...proposed });
   if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ").slice(0, 1500) };
   // An omitted key is not a deletion: only an explicit null or [] counts as a change.
   const merged: CatalogTourCandidate = { ...parsed.data, provenance: { ...original.provenance } };

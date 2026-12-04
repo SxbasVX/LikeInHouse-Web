@@ -122,6 +122,13 @@ export async function acceptOpenWarnings(tx: Prisma.TransactionClient, importTou
 }
 
 // Each candidate is atomic and independent: stored indexes are skipped, so a run cut off by the deadline resumes safely.
+// "Familia" lo decide una persona: aunque el modelo lo mande, no se guarda (tampoco en los candidatos bloqueados).
+function withoutFamily(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const { family: _ignored, ...rest } = raw as Record<string, unknown>;
+  return rest;
+}
+
 // Returns false when the deadline stopped it before every candidate was stored.
 export async function persistExtractedCandidates(importId: string, filename: string, extraction: CatalogExtractionEnvelope, model: string, deadline: number): Promise<boolean> {
   const record = { id: importId };
@@ -136,7 +143,7 @@ export async function persistExtractedCandidates(importId: string, filename: str
         if (!parsed.success) {
           await tx.catalogImportTour.create({ data: {
             importId: record.id, sourceIndex, status: "BLOCKED", sourceDocument: filename, sourcePages: [],
-            tourDataJson: jsonData(raw ?? {}),
+            tourDataJson: jsonData(withoutFamily(raw) ?? {}),
             issues: { create: { type: "INVALID_VALUE", field: "schema", reason: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ").slice(0, 4000), sourcePages: [] } },
           } });
           return;
@@ -173,7 +180,7 @@ export async function persistExtractedCandidates(importId: string, filename: str
       await db.catalogImportTour.upsert({
         where: { importId_sourceIndex: { importId: record.id, sourceIndex } }, update: {},
         create: { importId: record.id, sourceIndex, status: "BLOCKED", sourceDocument: filename,
-          sourcePages: parsed.success ? parsed.data.sourcePages : [], tourDataJson: jsonData(raw ?? {}),
+          sourcePages: parsed.success ? parsed.data.sourcePages : [], tourDataJson: jsonData(withoutFamily(raw) ?? {}),
           issues: { create: { type: "PROVIDER_ERROR", field: "processing", reason: "No se pudo validar o guardar este candidato. Los demás continúan.", sourcePages: [] } },
         },
       });
