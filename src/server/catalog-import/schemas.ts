@@ -67,6 +67,15 @@ export const itineraryDaySchema = z.object({
   items: z.array(itineraryItemSchema).max(30).optional(),
 });
 
+const age = z.number().int().min(0).max(99).nullable();
+export const familySchema = z.object({
+  isFamily: z.boolean(),
+  minAge: age,
+  recommendedAgeMin: age,
+  recommendedAgeMax: age,
+});
+export type CatalogFamily = z.infer<typeof familySchema>;
+
 export const catalogTourCandidateSchema = z.object({
   schemaVersion: z.literal(2).optional(),
   sourceDocument: z.string().min(1),
@@ -123,6 +132,8 @@ export const catalogTourCandidateSchema = z.object({
   dismissedDuplicates: z.array(z.object({ tourId: z.string(), reason: z.string(), userId: z.string(), at: z.string() })).max(50).optional(),
   // Server-set: fixes applied automatically (see normalize.ts). verify=true asks the reviewer for one tick; the rest are notes.
   autoFixes: z.array(z.object({ field: z.string(), reason: z.string(), verify: z.boolean() })).max(40).optional(),
+  // Human-set (never the model): web familiar (familia.likeinhouseperu.com) y edades. Ver suggestFamilyAges.
+  family: familySchema.optional(),
   // Server-set: version of the automatic rules this candidate was last normalized with.
   rulesVersion: z.number().int().optional(),
   schedule: z.object({

@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { catalogTourCandidateSchema, type CatalogTourCandidate } from "@/server/catalog-import/schemas";
 import { MAX_CATEGORIES_PER_TOUR, joinCategories, splitCategories } from "@/lib/tour-categories";
+import { suggestFamilyAges } from "@/server/catalog-import/family";
 
 export type Draft = CatalogTourCandidate;
 export interface SectionProps {
@@ -98,6 +99,7 @@ export function GeneralSection(props: SectionProps & { destinations: string[]; c
         {draft.category && !selected.every((c) => categories.includes(c)) && <p className="text-[11px] text-amber-800">Categoría propuesta fuera de la lista: «{draft.category}». Elige las oficiales.</p>}
       </Field>
     </Card>
+    <FamilyCard {...props} />
     <Card title="Descripciones" description="La corta aparece en tarjetas y buscadores; la completa en la página del tour.">
       <Bilingual base="shortDesc" label="Descripción corta" props={props} multiline rows={3} max={160} />
       <Bilingual base="longDesc" label="Descripción completa" props={props} multiline rows={9} />
@@ -111,6 +113,39 @@ export function GeneralSection(props: SectionProps & { destinations: string[]; c
       </li>)}</ul>
     </details>}
   </div>;
+}
+
+// Web familiar: lo decide quien revisa. Las edades se pueden sugerir de las tarifas del PDF.
+function FamilyCard({ draft, update, issuesFor, readOnly }: SectionProps) {
+  const family = draft.family ?? { isFamily: false, minAge: null, recommendedAgeMin: null, recommendedAgeMax: null };
+  const setFamily = (change: Partial<NonNullable<Draft["family"]>>) => set(update, "family", { ...family, ...change });
+  const suggestion = suggestFamilyAges(draft.prices);
+  const hasSuggestion = suggestion.minAge !== null || suggestion.recommendedAgeMax !== null;
+  const age = (value: string) => (value === "" ? null : Math.min(99, Math.max(0, Math.round(Number(value)))));
+  const ageFields = [
+    ["minAge", "Edad mínima", "Desde qué edad pueden ir"],
+    ["recommendedAgeMin", "Recomendado desde", "Opcional"],
+    ["recommendedAgeMax", "Recomendado hasta", "Opcional"],
+  ] as const;
+  return <Card title="Web familiar" description="Los tours marcados como Familia también aparecen en familia.likeinhouseperu.com, con sus edades.">
+    <label className="flex cursor-pointer items-center gap-3 text-sm">
+      <input type="checkbox" className="h-4 w-4 accent-[#15A58E]" disabled={readOnly} checked={family.isFamily}
+        onChange={(e) => setFamily(e.target.checked && !draft.family ? { isFamily: true, ...suggestion } : { isFamily: e.target.checked })} />
+      <span className="font-medium">Mostrar en la web familiar</span>
+    </label>
+    {family.isFamily && <>
+      <div className="grid gap-3 sm:grid-cols-3">{ageFields.map(([key, label, hint]) =>
+        <Field key={key} label={label} issues={key === "recommendedAgeMin" || key === "recommendedAgeMax" ? issuesFor("family") : []}>
+          <Input type="number" min={0} max={99} readOnly={readOnly} placeholder={hint} value={family[key] ?? ""} onChange={(e) => setFamily({ [key]: age(e.target.value) })} />
+        </Field>)}</div>
+      {hasSuggestion && !readOnly && <p className="text-xs text-muted-foreground">
+        Según las tarifas del PDF: {suggestion.minAge !== null && <>desde los {suggestion.minAge} años</>}
+        {suggestion.recommendedAgeMax !== null && <>{suggestion.minAge !== null && ", "}menores de {suggestion.recommendedAgeMin} a {suggestion.recommendedAgeMax}</>}.{" "}
+        <button type="button" className="font-medium text-brand-teal underline underline-offset-2" onClick={() => setFamily(suggestion)}>Usar estas edades</button>
+      </p>}
+      {!hasSuggestion && <p className="text-xs text-muted-foreground">El PDF no trae tarifas por edad: si no sabes las edades, déjalas vacías y complétalas luego en Tours.</p>}
+    </>}
+  </Card>;
 }
 
 const money = (currency: string, value: number) => `${currency === "PEN" ? "S/" : "US$"} ${value.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

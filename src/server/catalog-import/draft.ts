@@ -12,6 +12,10 @@ export function draftCreateData(candidate: CatalogTourCandidate): Prisma.TourCre
     slug: candidate.slug!, status: "DRAFT", isFeatured: false,
     // Many-rate tours are quoted by sales: the lowest rate is shown as "Adquiérelo desde", with no online booking.
     tourType: candidate.informational ? "INFORMATIONAL" : "BOOKABLE",
+    // Web familiar: sólo si se marcó en la revisión (o en "Crear listos"); las edades vienen con la marca.
+    ...(candidate.family?.isFamily
+      ? { isFamily: true, minAge: candidate.family.minAge, recommendedAgeMin: candidate.family.recommendedAgeMin, recommendedAgeMax: candidate.family.recommendedAgeMax }
+      : {}),
     category: candidate.category!, destination: candidate.destination!, difficulty: candidate.difficulty!,
     durationDays: candidate.durationDays!, durationNights: candidate.durationNights!, durationHours: candidate.durationHours,
     nameEs: candidate.nameEs!, nameEn: candidate.nameEn!,

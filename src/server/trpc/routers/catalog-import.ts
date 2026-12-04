@@ -12,6 +12,7 @@ import { catalogTourCandidateSchema } from "@/server/catalog-import/schemas";
 import { validateCatalogTour } from "@/server/catalog-import/validator";
 import { findDuplicateMatches } from "@/server/catalog-import/duplicates";
 import { draftCreateData } from "@/server/catalog-import/draft";
+import { withFamilyMark } from "@/server/catalog-import/family";
 import { acceptOpenWarnings, currentPriceAdjustment, isStaleCandidate, officialLists, persistCandidateReview, refreshImportCounts, revalidateCandidates } from "@/server/catalog-import/service";
 import { CLAUDE_MODEL, isClaudeConfigured } from "@/server/catalog-import/providers/anthropic";
 import { isBlockingIssue, statusFromIssues } from "@/server/catalog-import/severity";
@@ -38,11 +39,13 @@ const OPEN_FOR_REVIEW: CatalogImportTourStatus[] = ["NEEDS_REVIEW", "READY", "DU
 const rootField = (field: string) => field.split(".")[0];
 
 // Creates the draft tour for a READY candidate. Shared by the single "Crear tour" and the bulk "Crear listos".
-async function createDraftInTx(tx: Prisma.TransactionClient, record: { id: string; importId: string; status: string; createdTourId: string | null; existingTourId: string | null; reviewDraftAt: Date | null; tourDataJson: unknown }) {
+async function createDraftInTx(tx: Prisma.TransactionClient, record: { id: string; importId: string; status: string; createdTourId: string | null; existingTourId: string | null; reviewDraftAt: Date | null; tourDataJson: unknown }, opts: { markFamily?: boolean } = {}) {
   if (record.createdTourId) return { id: record.createdTourId, status: "DRAFT" as const, importId: record.importId };
   if (record.reviewDraftAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Tienes cambios sin aprobar. Apruébalos o descártalos antes de crear el tour." });
   if (record.status !== "READY" || record.existingTourId) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Este candidato requiere revisión." });
-  const candidate = parseCandidate(record.tourDataJson);
+  const parsedCandidate = parseCandidate(record.tourDataJson);
+  // "Crear listos" con "Marcar como Familia": se guarda también en el candidato para que quede registrado.
+  const candidate = opts.markFamily ? withFamilyMark(parsedCandidate) : parsedCandidate;
   if (validateCatalogTour(candidate, await officialLists(tx)).some(isBlockingIssue)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Corrige las incidencias que bloquean antes de crear el borrador." });
   await assertValidDestination(tx, candidate.destination!);
   // La IA escribe la categoría libre ("Cultural y naturaleza"): se traduce a la lista oficial
@@ -56,7 +59,10 @@ async function createDraftInTx(tx: Prisma.TransactionClient, record: { id: strin
   const claimed = await tx.catalogImportTour.updateMany({ where: { id: record.id, status: "READY", createdTourId: null }, data: { status: "VALIDATED" } });
   if (!claimed.count) throw new TRPCError({ code: "CONFLICT", message: "El candidato cambió; abre nuevamente la vista previa." });
   const tour = await tx.tour.create({ data: draftCreateData(candidate), select: { id: true, status: true } });
-  await tx.catalogImportTour.update({ where: { id: record.id }, data: { status: "DRAFT_CREATED", createdTourId: tour.id } });
+  await tx.catalogImportTour.update({ where: { id: record.id }, data: {
+    status: "DRAFT_CREATED", createdTourId: tour.id,
+    ...(opts.markFamily && candidate.family ? { tourDataJson: { ...parsedCandidate, family: candidate.family } as Prisma.InputJsonValue } : {}),
+  } });
   return { ...tour, importId: record.importId };
 }
 
@@ -196,7 +202,7 @@ export const catalogImportRouter = router({
     return { accepted, ready, remaining: input.importTourIds.length - index };
   }),
   // Creates the draft tour of every READY candidate of a document. One tour failing never stops the rest.
-  createReadyDrafts: authorized.input(z.object({ importId: z.string().cuid() })).mutation(async ({ ctx, input }) => {
+  createReadyDrafts: authorized.input(z.object({ importId: z.string().cuid(), markFamily: z.boolean().default(false) })).mutation(async ({ ctx, input }) => {
     const deadline = Date.now() + BULK_BUDGET_MS;
     const job = await ctx.db.catalogImport.findUnique({ where: { id: input.importId }, select: { status: true } });
     if (!job) throw new TRPCError({ code: "NOT_FOUND" });
@@ -212,7 +218,7 @@ export const catalogImportRouter = router({
           // The row lock keeps a concurrent approval from changing the data between this read and the tour's creation.
           await tx.$queryRaw`SELECT "id" FROM "CatalogImportTour" WHERE "id" = ${ready[index].id} FOR UPDATE`;
           const record = await tx.catalogImportTour.findUniqueOrThrow({ where: { id: ready[index].id } });
-          await createDraftInTx(tx, record);
+          await createDraftInTx(tx, record, { markFamily: input.markFamily });
         }, { timeout: 20_000, maxWait: 10_000 });
         created++;
       } catch (error) {

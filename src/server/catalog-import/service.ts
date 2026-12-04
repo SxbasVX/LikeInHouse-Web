@@ -142,6 +142,8 @@ export async function persistExtractedCandidates(importId: string, filename: str
           return;
         }
         const extracted = parsed.data;
+        // "Familia" lo decide una persona en la revisión, nunca el modelo.
+        delete extracted.family;
         extracted.sourceDocument = filename;
         // Rate, markup and the automatic-fix log always come from the server, never from the model.
         extracted.priceAdjustment = adjustment;

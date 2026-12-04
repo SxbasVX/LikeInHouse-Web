@@ -265,6 +265,8 @@ function BulkActions({ job }: { job: Job }) {
   const { toast } = useToast();
   const utils = trpc.useUtils();
   const [confirm, setConfirm] = useState(false);
+  // "Crear listos" marca además los tours como Familia (los que en la revisión no se decidieron).
+  const [markFamily, setMarkFamily] = useState(false);
   const refresh = () => utils.catalogImport.history.invalidate();
   const fail = (title: string) => (error: { message: string }) => toast({ title, description: error.message, variant: "destructive" });
   const create = trpc.catalogImport.createReadyDrafts.useMutation({ onError: fail("No se pudieron crear los tours") });
@@ -292,7 +294,7 @@ function BulkActions({ job }: { job: Job }) {
       let created = 0; const problems = new Map<string, string>();
       // The server works in time-boxed rounds; a large document takes more than one.
       for (let round = 0; round < 6; round++) {
-        const result = await create.mutateAsync({ importId: job.id });
+        const result = await create.mutateAsync({ importId: job.id, markFamily });
         created += result.created;
         for (const f of result.failed) problems.set(f.name, f.message);
         // A round that created nothing would only retry the tours that already failed.
@@ -301,7 +303,7 @@ function BulkActions({ job }: { job: Job }) {
       const failed = [...problems].map(([name, message]) => ({ name, message }));
       await refresh();
       toast(failed.length ? { title: `${created} tours creados · ${failed.length} no se pudieron crear`, description: failed.slice(0, 3).map((f) => `${f.name}: ${f.message}`).join(" · "), variant: created ? "default" : "destructive" }
-        : { title: `${created} ${created === 1 ? "tour creado" : "tours creados"} como borrador`, description: "Ya están en Tours para fotos, salidas y publicación." });
+        : { title: `${created} ${created === 1 ? "tour creado" : "tours creados"} como borrador`, description: markFamily ? "Marcados como Familia. Revisa las edades en Tours antes de publicarlos." : "Ya están en Tours para fotos, salidas y publicación." });
     } catch { /* reported by onError */ }
   }
   async function acceptAndCreate() {
@@ -328,6 +330,10 @@ function BulkActions({ job }: { job: Job }) {
         {create.isPending && !accept.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}Crear {ready.length === 1 ? "el tour listo" : `los ${ready.length} tours listos`}</Button>}
       {acceptable.length > 0 && <Button variant={ready.length ? "outline" : "default"} disabled={busy} onClick={() => setConfirm(true)}>
         {accept.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}Aceptar avisos y crear {acceptable.length} más</Button>}
+      {(ready.length > 0 || acceptable.length > 0) && <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm" title="Los tours que en la revisión marcaste o desmarcaste como Familia mantienen tu decisión.">
+        <input type="checkbox" className="h-4 w-4 accent-[#15A58E]" checked={markFamily} disabled={busy} onChange={(e) => setMarkFamily(e.target.checked)} />
+        Marcar como <span className="font-medium text-brand-teal">Familia</span>
+      </label>}
       <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" disabled={busy} onClick={() => revalidate.mutate({ importId: job.id })} title="Vuelve a aplicar las reglas y tus listas de ciudades y categorías">
         <RefreshCw className={cn("mr-1.5 h-4 w-4", revalidate.isPending && "animate-spin")} />Revalidar</Button>
     </div>
@@ -338,6 +344,7 @@ function BulkActions({ job }: { job: Job }) {
           <li>Se crean como <strong>borradores</strong>: nada se publica en la web.</li>
           <li>Puedes corregir cualquier dato después, desde Tours.</li>
           {ready.length > 0 && <li>También se crean los {ready.length} que ya estaban listos.</li>}
+          {markFamily && <li>Se marcan como <strong>Familia</strong> (con edades sugeridas de las tarifas, si el PDF las trae).</li>}
         </ul>
         <DialogFooter><Button variant="ghost" onClick={() => setConfirm(false)}>Cancelar</Button>
           <Button onClick={() => void acceptAndCreate()}>Aceptar y crear</Button></DialogFooter>
@@ -357,6 +364,7 @@ function TourRow({ tour }: { tour: JobTour }) {
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:hidden"><StatusBadge domain="catalogTour" status={tour.status} /></div>
     </div>
     <div className="hidden flex-wrap items-center justify-end gap-2 text-xs sm:flex">
+      {(tour.tourDataJson as { family?: { isFamily?: boolean } } | null)?.family?.isFamily && <span className="rounded-full border border-brand-teal/30 bg-brand-teal/10 px-2 py-0.5 font-medium text-brand-darkTeal">Familia</span>}
       {(tour.tourDataJson as { informational?: boolean } | null)?.informational && <span className="rounded-full border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 font-medium text-brand-orange">Informativo · desde</span>}
       {tour.reviewDraftAt && <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-amber-800">Cambios sin aprobar</span>}
       {suggestions > 0 && <span className="inline-flex items-center gap-1 text-brand-darkTeal" title="Mejoras de Claude aplicadas"><Sparkles className="h-3.5 w-3.5" />{suggestions}</span>}

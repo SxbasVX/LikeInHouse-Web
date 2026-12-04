@@ -7,7 +7,7 @@ import { catalogTourCandidateSchema, type CatalogTourCandidate } from "./schemas
 export const DOCUMENT_ONLY_FIELDS = [
   "schemaVersion", "sourceDocument", "sourcePages", "destination", "durationDays", "durationNights", "durationHours",
   "prices", "informational", "priceAdjustment", "dismissedDuplicates", "autoFixes", "rulesVersion", "schedule", "sourceIssues", "includesEs", "includesEn", "excludesEs", "excludesEn",
-  "conditions", "conditionsEs", "conditionsEn",
+  "conditions", "conditionsEs", "conditionsEn", "family",
 ] as const satisfies readonly (keyof CatalogTourCandidate)[];
 
 export const enrichmentReplySchema = z.object({

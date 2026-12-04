@@ -2,6 +2,7 @@ import type { CatalogTourCandidate } from "./schemas";
 import { CONVERTIBLE_CURRENCIES } from "./pricing";
 import type { OfficialLists } from "./normalize";
 import { splitCategories } from "@/lib/tour-categories";
+import { familyAgesError } from "@/lib/validators/tour";
 
 export interface CatalogValidationIssue {
   type: "DATA_REVIEW" | "MISSING_REQUIRED" | "INVALID_VALUE" | "CONTRADICTION";
@@ -64,6 +65,10 @@ export function validateCatalogTour(c: CatalogTourCandidate, lists?: OfficialLis
     if (c[field] !== null && !c.provenance?.[field]) add(field, CONFIRM_REASONS.missingProvenance);
   }
   for (const issue of c.sourceIssues ?? []) issues.push({ ...issue, type: "CONTRADICTION" });
+  if (c.family?.isFamily) {
+    const agesError = familyAgesError(c.family);
+    if (agesError) add("family", `Web familiar: ${agesError.message}.`, "INVALID_VALUE");
+  }
   if (!c.prices.length) add("prices", "No se encontraron tarifas.");
   if (c.prices.length && !c.priceAdjustment) add("priceAdjustment", "Falta el tipo de cambio SUNAT y el margen para publicar en USD. Usa «Actualizar tipo de cambio».", "MISSING_REQUIRED");
   if (c.priceAdjustment?.rateSource === "fallback") add("priceAdjustment", "SUNAT no respondió: se usó un tipo de cambio de emergencia. Actualízalo antes de crear el tour.");
