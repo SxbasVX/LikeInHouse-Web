@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     pathByLocale: "",
     keywords:
       locale === "es"
-        ? ["viajes en familia Perú", "tours en familia", "Machu Picchu en familia", "Cusco con niños", "viajar con abuelos Perú"]
+        ? ["viajes en familia Perú", "tours en familia", "Machu Picchu en familia", "Cusco con niños", "viajar con adultos mayores Perú"]
         : ["family trips Peru", "Peru family tours", "Machu Picchu family", "Cusco with kids", "multigenerational travel Peru"],
   });
 }
