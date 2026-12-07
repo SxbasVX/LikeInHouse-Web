@@ -46,8 +46,8 @@ export const publicRouter = router({
       const { page, limit, search, destination, category, difficulty, sort } = input;
       const skip = (page - 1) * limit;
 
-      const where: any = { status: "PUBLISHED", isActive: true };
-      if (input.family) where.isFamily = true;
+      // Los tours "Familia" sólo se ven en la web familiar; la web general muestra el resto.
+      const where: any = { status: "PUBLISHED", isActive: true, isFamily: !!input.family };
       // Sirve si no pide edad mínima o si el menor del grupo la cumple.
       if (input.youngestAge !== undefined) {
         where.AND = [...(where.AND ?? []), { OR: [{ minAge: null }, { minAge: { lte: input.youngestAge } }] }];
@@ -135,7 +135,8 @@ export const publicRouter = router({
           slug: input.slug,
           status: "PUBLISHED",
           isActive: true,
-          ...(input.family ? { isFamily: true } : {}),
+          // Un tour "Familia" sólo existe en la web familiar (la general lo redirige allí).
+          isFamily: !!input.family,
         },
         include: {
           images: { orderBy: { sortOrder: "asc" }, take: 12 },
@@ -227,15 +228,16 @@ export const publicRouter = router({
   }),
 
   // Destinos únicos (para filtros)
-  destinations: publicProcedure.query(async () => {
-    return getCachedDestinations();
+  // Filtros del catálogo: ciudades y categorías de los tours de cada web.
+  destinations: publicProcedure.input(z.object({ family: z.boolean().default(false) }).optional()).query(async ({ input }) => {
+    return getCachedDestinations(input?.family ?? false);
   }),
 
   quoteDestinations: publicProcedure.query(async () => getCachedQuoteDestinations()),
 
   // Categorías únicas (para filtros)
-  categories: publicProcedure.query(async () => {
-    return getCachedCategories();
+  categories: publicProcedure.input(z.object({ family: z.boolean().default(false) }).optional()).query(async ({ input }) => {
+    return getCachedCategories(input?.family ?? false);
   }),
 
   // Banners promocionales activos (para home page)

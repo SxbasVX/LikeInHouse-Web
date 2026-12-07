@@ -2,8 +2,10 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { getCachedSettings } from "./cache";
+import { db } from "./db";
 import {
   FAMILY_PREVIEW_COOKIE,
+  getFamilyBaseUrl,
   parseFamilySiteSetting,
   type FamilySiteSetting,
 } from "@/lib/family-site";
@@ -26,6 +28,19 @@ export interface FamilySiteAccess {
   canView: boolean;
   /** Está viendo una vista previa de una web aún no publicada. */
   isPreview: boolean;
+}
+
+/**
+ * Un tour "Familia" no existe en la web general. Si la web familiar está publicada, su URL general lleva allí
+ * (enlaces viejos, Google); si sigue en borrador, no hay a dónde llevar al público.
+ */
+export async function familyTourUrl(slug: string, locale: string): Promise<string | null> {
+  const [setting, tour] = await Promise.all([
+    getFamilySiteSetting(),
+    db.tour.findFirst({ where: { slug, status: "PUBLISHED", isActive: true, isFamily: true }, select: { slug: true } }),
+  ]);
+  if (!tour || !setting.published) return null;
+  return `${getFamilyBaseUrl()}/${locale}/tours/${encodeURIComponent(tour.slug)}`;
 }
 
 /** Decide si quien visita puede ver la web familiar. Mientras no se publique, sólo con el enlace de vista previa. */

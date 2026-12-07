@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getServerCaller } from "@/lib/trpc-server";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { familyTourUrl } from "@/server/lib/family-site";
 import { TourDetail } from "@/components/public/tour-detail";
 import {
   buildMetadata,
@@ -49,7 +50,12 @@ export default async function TourDetailPage({
   const caller = await getServerCaller();
   const tour = await caller.public.tourBySlug({ slug });
 
-  if (!tour) notFound();
+  if (!tour) {
+    // Los tours "Familia" viven en la web familiar.
+    const familyUrl = await familyTourUrl(slug, locale);
+    if (familyUrl) permanentRedirect(familyUrl);
+    notFound();
+  }
 
   const isEs = locale === "es";
 

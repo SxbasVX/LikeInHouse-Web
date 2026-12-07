@@ -34,8 +34,8 @@ export default async function FamilyToursPage({
   const [t, initialData, destinations, categories] = await Promise.all([
     getTranslations({ locale, namespace: "familia" }),
     caller.public.tours({ page: 1, limit: 9, sort: "newest", family: true, ...travelersToFilter(travelers) }),
-    caller.public.destinations(),
-    caller.public.categories(),
+    caller.public.destinations({ family: true }),
+    caller.public.categories({ family: true }),
   ]);
 
   return (

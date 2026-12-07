@@ -35,7 +35,8 @@ export const CACHE_TAGS = {
 export const getCachedFeaturedTours = unstable_cache(
     async () => {
         const tours = await db.tour.findMany({
-            where: { status: "PUBLISHED", isActive: true, isFeatured: true },
+            // Web general: los tours "Familia" sólo salen en la web familiar.
+            where: { status: "PUBLISHED", isActive: true, isFeatured: true, isFamily: false },
             take: 6,
             orderBy: { sortOrder: "asc" },
             include: {
@@ -96,9 +97,9 @@ export const getCachedFamilyFeaturedTours = unstable_cache(
 );
 
 export const getCachedDestinations = unstable_cache(
-    async () => {
+    async (family: boolean) => {
         const tours = await db.tour.findMany({
-            where: { status: "PUBLISHED", isActive: true },
+            where: { status: "PUBLISHED", isActive: true, isFamily: family },
             select: { destination: true },
             distinct: ["destination"],
         });
@@ -117,11 +118,11 @@ export const getCachedQuoteDestinations = unstable_cache(
 
 // Filtro público: solo categorías oficiales que tengan algún tour publicado
 export const getCachedCategories = unstable_cache(
-    async () => {
+    async (family: boolean) => {
         const [official, tours] = await Promise.all([
             getTourCategories(db),
             db.tour.findMany({
-                where: { status: "PUBLISHED", isActive: true },
+                where: { status: "PUBLISHED", isActive: true, isFamily: family },
                 select: { category: true },
                 distinct: ["category"],
             }),
@@ -136,7 +137,8 @@ export const getCachedCategories = unstable_cache(
 export const getCachedToursByDestination = unstable_cache(
     async () => {
         const tours = await db.tour.findMany({
-            where: { status: "PUBLISHED", isActive: true },
+            // Menú de tours de la web general: sin los tours "Familia".
+            where: { status: "PUBLISHED", isActive: true, isFamily: false },
             select: {
                 slug: true,
                 nameEs: true,

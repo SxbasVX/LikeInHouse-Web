@@ -68,7 +68,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     [publishedTours, publishedPosts] = await Promise.all([
       db.tour.findMany({
-        where: { status: "PUBLISHED", isActive: true },
+        // Los tours "Familia" van en el sitemap de la web familiar.
+        where: { status: "PUBLISHED", isActive: true, isFamily: false },
         select: { slug: true, updatedAt: true },
       }),
       db.blogPost.findMany({

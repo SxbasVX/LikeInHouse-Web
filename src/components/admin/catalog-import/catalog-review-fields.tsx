@@ -127,7 +127,7 @@ function FamilyCard({ draft, update, issuesFor, readOnly }: SectionProps) {
     ["recommendedAgeMin", "Recomendado desde", "Opcional"],
     ["recommendedAgeMax", "Recomendado hasta", "Opcional"],
   ] as const;
-  return <Card title="Web familiar" description="Los tours marcados como Familia también aparecen en familia.likeinhouseperu.com, con sus edades.">
+  return <Card title="Web familiar" description="Los tours marcados como Familia aparecen sólo en familia.likeinhouseperu.com (no en la web general), con sus edades.">
     <label className="flex cursor-pointer items-center gap-3 text-sm">
       <input type="checkbox" className="h-4 w-4 accent-[#15A58E]" disabled={readOnly} checked={family.isFamily}
         onChange={(e) => setFamily(e.target.checked && !draft.family ? { isFamily: true, ...suggestion } : { isFamily: e.target.checked })} />

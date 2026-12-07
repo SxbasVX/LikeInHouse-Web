@@ -454,7 +454,7 @@ export function TourForm({ initialData, onSubmit, onAutoSave, isLoading }: TourF
                         Familia
                       </Label>
                       <div className="text-sm text-muted-foreground mt-1 text-balance">
-                        Los tours marcados aparecen en la web familiar, además de la web general.
+                        Los tours marcados aparecen sólo en la web familiar (familia.likeinhouseperu.com), no en la web general.
                       </div>
                     </div>
                     <Switch
