@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, Loader2, Mail, MapPin, MessageCircle, Plug, RotateCw, Search, UserCheck, Users } from "lucide-react";
+import { Calendar, Copy, Loader2, Mail, MapPin, MessageCircle, Plug, RotateCw, Search, UserCheck, Users } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +56,16 @@ export function CrmIntegrationBanner() {
 
 export function QuoteRequestsPanel() {
   const { toast } = useToast();
+
+  // Copiar al portapapeles en lugar de abrir el programa de correo (Outlook).
+  async function copy(text: string, what: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: `${what} copiado`, description: text });
+    } catch {
+      toast({ title: `No se pudo copiar el ${what.toLowerCase()}`, description: "Selecciónalo y cópialo manualmente.", variant: "destructive" });
+    }
+  }
   const utils = trpc.useUtils();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<QuoteRequestStatus | undefined>(undefined);
@@ -167,18 +177,37 @@ export function QuoteRequestsPanel() {
                       <p className="text-xs text-muted-foreground">Recibida {formatDateTime(r.createdAt)}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {phoneDigits && (
-                        <Button asChild size="sm" variant="outline">
-                          <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noopener noreferrer">
-                            <MessageCircle className="mr-1.5 h-4 w-4" /> {r.phone}
-                          </a>
-                        </Button>
+                      {phoneDigits && r.phone && (
+                        <div className="flex">
+                          <Button asChild size="sm" variant="outline" className="rounded-r-none">
+                            <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noopener noreferrer" title="Abrir en WhatsApp">
+                              <MessageCircle className="mr-1.5 h-4 w-4" /> {r.phone}
+                            </a>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="-ml-px rounded-l-none px-2"
+                            title="Copiar teléfono"
+                            aria-label={`Copiar teléfono ${r.phone}`}
+                            onClick={() => copy(r.phone!, "Teléfono")}
+                          >
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                        </div>
                       )}
                       {r.email && (
-                        <Button asChild size="sm" variant="outline">
-                          <a href={`mailto:${r.email}`}>
-                            <Mail className="mr-1.5 h-4 w-4" /> {r.email}
-                          </a>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          title="Copiar correo"
+                          aria-label={`Copiar correo ${r.email}`}
+                          onClick={() => copy(r.email!, "Correo")}
+                        >
+                          <Mail className="mr-1.5 h-4 w-4" /> {r.email}
+                          <Copy className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
                         </Button>
                       )}
                     </div>
