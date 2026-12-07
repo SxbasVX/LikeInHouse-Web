@@ -119,3 +119,13 @@ describe("parseFamilySiteImages", () => {
     expect(out.generations).toEqual({ kids: "https://res.cloudinary.com/k.jpg", teens: null, parents: null, grandparents: null });
   });
 });
+
+describe("aviso ¿Viajas en familia?", () => {
+  it("está encendido salvo que se apague en el panel", async () => {
+    const { isFamilyInviteEnabled } = await import("../family-site");
+    expect(isFamilyInviteEnabled({})).toBe(true);
+    expect(isFamilyInviteEnabled(null)).toBe(true);
+    expect(isFamilyInviteEnabled({ familyInvite: { enabled: true } })).toBe(true);
+    expect(isFamilyInviteEnabled({ familyInvite: { enabled: false } })).toBe(false);
+  });
+});

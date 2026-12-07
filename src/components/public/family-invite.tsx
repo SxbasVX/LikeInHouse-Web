@@ -6,23 +6,21 @@ import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { getFamilyBaseUrl, isFamilySitePublished, parseFamilySiteImages } from "@/lib/family-site";
+import { getFamilyBaseUrl, isFamilyInviteEnabled, isFamilySitePublished, parseFamilySiteImages } from "@/lib/family-site";
 import { FAMILY_DEFAULT_CARD_IMAGES } from "@/lib/site-images";
 
 // Aviso de la web principal que invita a las familias a familia.likeinhouseperu.com.
-// Sólo aparece si la web familiar está publicada, una vez cada 7 días por navegador,
-// unos segundos después de entrar y nunca durante el pago.
+// Sale en cada visita (una vez por pestaña, para no repetirse al pasar de página en página),
+// unos segundos después de entrar y nunca durante el pago. Se apaga en Contenido > Web familiar.
 const STORAGE_KEY = "lih_family_invite_seen";
-const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 const DELAY_MS = 4000;
 const SKIP_PATHS = /\/(carrito|pagar|docs|libro-reclamaciones)(\/|$)/;
 
-function recentlySeen(): boolean {
+function seenThisVisit(): boolean {
   try {
-    const at = Number(localStorage.getItem(STORAGE_KEY));
-    return Number.isFinite(at) && at > 0 && Date.now() - at < SNOOZE_MS;
+    return sessionStorage.getItem(STORAGE_KEY) === "1";
   } catch {
-    return true; // sin almacenamiento no podemos recordar el cierre: mejor no insistir
+    return false;
   }
 }
 
@@ -37,14 +35,14 @@ export function FamilyInvite() {
     refetchOnWindowFocus: false,
   });
   const map = settings as Record<string, unknown> | null | undefined;
-  const published = isFamilySitePublished(map);
+  const show = isFamilySitePublished(map) && isFamilyInviteEnabled(map);
   const skip = SKIP_PATHS.test(pathname ?? "");
 
   useEffect(() => {
-    if (!published || skip || recentlySeen()) return;
+    if (!show || skip || seenThisVisit()) return;
     const id = window.setTimeout(() => setOpen(true), DELAY_MS);
     return () => window.clearTimeout(id);
-  }, [published, skip]);
+  }, [show, skip]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +54,7 @@ export function FamilyInvite() {
   function close() {
     setOpen(false);
     try {
-      localStorage.setItem(STORAGE_KEY, String(Date.now()));
+      sessionStorage.setItem(STORAGE_KEY, "1");
     } catch {
       /* navegación privada: no pasa nada */
     }

@@ -55,6 +55,15 @@ export function isFamilySitePublished(settings: Record<string, unknown> | null |
   return !!settings && parseFamilySiteSetting(settings).published;
 }
 
+/** Clave del Setting `{ enabled }` del aviso "¿Viajas en familia?" de la web general (público). */
+export const FAMILY_INVITE_SETTING_KEY = "familyInvite";
+
+/** ¿Está encendido el aviso? Encendido por defecto: sólo `{ enabled: false }` lo apaga. */
+export function isFamilyInviteEnabled(settings: Record<string, unknown> | null | undefined): boolean {
+  const v = settings?.[FAMILY_INVITE_SETTING_KEY];
+  return !(v && typeof v === "object" && (v as Record<string, unknown>).enabled === false);
+}
+
 /** Clave del Setting con las fotos de la web familiar `{ hero, gallery }` (público). */
 export const FAMILY_IMAGES_SETTING_KEY = "familySiteImages";
 

@@ -6,6 +6,7 @@ import Image from "next/image";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { FAMILY_CAPTION_MAX, FAMILY_GALLERY_MAX, FAMILY_GENERATIONS, type FamilyGeneration, type FamilySiteImages } from "@/lib/family-site";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { trpc } from "@/lib/trpc";
 import { useToast } from "@/hooks/use-toast";
 import { formatTrpcError } from "@/lib/trpc-error";
@@ -57,6 +58,14 @@ export function FamilySitePanel() {
     onError,
   });
   const updateImages = (next: FamilySiteImages) => saveImages.mutate(next);
+
+  const setInvite = trpc.content.familyInviteSet.useMutation({
+    onSuccess: async ({ enabled }) => {
+      await utils.content.familySiteStatus.invalidate();
+      toast({ title: enabled ? "Aviso encendido" : "Aviso apagado" });
+    },
+    onError,
+  });
 
   async function copy(text: string, title: string) {
     try {
@@ -146,6 +155,25 @@ export function FamilySitePanel() {
                   Aprobar y publicar
                 </Button>
               )}
+            </div>
+
+            {/* Aviso "¿Viajas en familia?" en la web general */}
+            <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
+              <div>
+                <label htmlFor="family-invite-switch" className="font-semibold">
+                  Aviso &quot;¿Viajas en familia?&quot; en la web general
+                </label>
+                <p className="text-sm text-muted-foreground">
+                  Ventana que invita a las familias a esta web cada vez que alguien entra a likeinhouseperu.com.
+                  {!data.published && " Sólo se muestra cuando la web familiar está publicada."}
+                </p>
+              </div>
+              <Switch
+                id="family-invite-switch"
+                checked={data.inviteEnabled}
+                disabled={setInvite.isPending}
+                onCheckedChange={(enabled) => setInvite.mutate({ enabled })}
+              />
             </div>
 
             {/* Fotos de familias: hero y "Momentos en familia" */}

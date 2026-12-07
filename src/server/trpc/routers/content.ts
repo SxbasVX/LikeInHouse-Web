@@ -12,6 +12,8 @@ import {
   FAMILY_IMAGES_SETTING_KEY,
   FAMILY_PREVIEW_TOKEN_KEY,
   FAMILY_SITE_SETTING_KEY,
+  FAMILY_INVITE_SETTING_KEY,
+  isFamilyInviteEnabled,
   getFamilyBaseUrl,
   parseFamilySiteImages,
   parseFamilySiteSetting,
@@ -334,7 +336,7 @@ export const contentRouter = router({
   settingsList: protectedProcedure.query(async ({ ctx }) => {
     // La web familiar se maneja con su propia tarjeta; su token de vista previa no se lista aquí.
     return ctx.db.setting.findMany({
-      where: { key: { notIn: [FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY, BUSINESS_CARDS_SETTING_KEY] } },
+      where: { key: { notIn: [FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY, FAMILY_INVITE_SETTING_KEY, BUSINESS_CARDS_SETTING_KEY] } },
       orderBy: { key: "asc" },
     });
   }),
@@ -366,7 +368,7 @@ export const contentRouter = router({
   // ===== Web familiar (borrador hasta que se apruebe) =====
   familySiteStatus: roleProtectedProcedure(["ADMIN", "MARKETING"]).query(async ({ ctx }) => {
     const rows = await ctx.db.setting.findMany({
-      where: { key: { in: [FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY] } },
+      where: { key: { in: [FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY, FAMILY_INVITE_SETTING_KEY] } },
     });
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     const { published, previewToken } = parseFamilySiteSetting(map);
@@ -377,6 +379,7 @@ export const contentRouter = router({
       previewUrl: previewToken ? familyPreviewUrl(previewToken) : null,
       familyTours,
       images: parseFamilySiteImages(map),
+      inviteEnabled: isFamilyInviteEnabled(map),
     };
   }),
 
@@ -428,6 +431,20 @@ export const contentRouter = router({
       return value;
     }),
 
+  // Encender o apagar el aviso "¿Viajas en familia?" de la web general.
+  familyInviteSet: roleProtectedProcedure(["ADMIN", "MARKETING"])
+    .input(z.object({ enabled: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const value = { enabled: input.enabled, updatedAt: new Date().toISOString() };
+      await ctx.db.setting.upsert({
+        where: { key: FAMILY_INVITE_SETTING_KEY },
+        create: { key: FAMILY_INVITE_SETTING_KEY, value },
+        update: { value },
+      });
+      revalidateTag(CACHE_TAGS.settings);
+      return { enabled: input.enabled };
+    }),
+
   // Aprobar (publicar) o volver a borrador la web familiar. Sólo administradores.
   familySitePublish: roleProtectedProcedure(["ADMIN"])
     .input(z.object({ published: z.boolean() }))
@@ -445,7 +462,7 @@ export const contentRouter = router({
   settingUpsert: roleProtectedProcedure(["ADMIN"])
     .input(z.object({
       key: z.string().min(1).max(100).regex(/^[a-zA-Z0-9_.:-]+$/, "Clave inválida")
-        .refine((k) => ![FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY].includes(k), "Esta clave se maneja desde la tarjeta Web familiar")
+        .refine((k) => ![FAMILY_SITE_SETTING_KEY, FAMILY_PREVIEW_TOKEN_KEY, FAMILY_IMAGES_SETTING_KEY, FAMILY_INVITE_SETTING_KEY].includes(k), "Esta clave se maneja desde la tarjeta Web familiar")
         .refine((k) => k !== BUSINESS_CARDS_SETTING_KEY, "Esta clave se maneja desde Contenido > Tarjetas"),
       value: z.unknown().refine(
         (val) => {
