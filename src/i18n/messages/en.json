@@ -484,5 +484,13 @@
         "main_site": "Visit Like In House"
       }
     }
+  },
+  "familyInvite": {
+    "badge": "Like In House Family",
+    "title": "Traveling as a family?",
+    "text": "We have a site just for you: tours designed for kids, parents and grandparents, with a relaxed pace and recommended ages on every trip.",
+    "cta": "See family tours",
+    "dismiss": "Not now",
+    "close": "Close"
   }
 }

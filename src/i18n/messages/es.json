@@ -484,5 +484,13 @@
         "main_site": "Conocer Like In House"
       }
     }
+  },
+  "familyInvite": {
+    "badge": "Like In House Familia",
+    "title": "¿Viajas en familia?",
+    "text": "Tenemos una web exclusiva para ti: tours pensados para chicos, grandes y abuelos, con ritmos tranquilos y edades recomendadas en cada viaje.",
+    "cta": "Ver tours para familias",
+    "dismiss": "Ahora no",
+    "close": "Cerrar"
   }
 }

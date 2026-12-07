@@ -6,6 +6,7 @@ import { TRPCProvider } from "@/lib/trpc-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { Navbar } from "@/components/public/navbar";
 import { Footer } from "@/components/public/footer";
+import { FamilyInvite } from "@/components/public/family-invite";
 import { WhatsAppButton } from "@/components/public/whatsapp-button";
 import { Analytics } from "@/components/public/analytics";
 import { TrafficTracker } from "@/components/public/traffic-tracker";
@@ -136,6 +137,7 @@ export default async function LocaleLayout({
               <Footer />
             </div>
             <WhatsAppButton />
+            <FamilyInvite />
             <TrafficTracker />
             <Toaster />
             <Analytics />
