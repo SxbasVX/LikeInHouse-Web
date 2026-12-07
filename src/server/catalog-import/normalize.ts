@@ -4,7 +4,8 @@ import { joinCategories, mapLegacyCategory, MAX_CATEGORIES_PER_TOUR, splitCatego
 import type { CatalogTourCandidate } from "./schemas";
 
 /** Bump when the automatic rules change: stored candidates on an older version are revalidated when the inbox loads. */
-export const RULES_VERSION = 1;
+// 2: un tour sin tarifas pasa a informativo (sólo cotización).
+export const RULES_VERSION = 2;
 
 /** Official lists a tour must use; a value outside them can't be created. */
 export interface OfficialLists { destinations: string[]; categories: string[] }
@@ -242,6 +243,13 @@ export function normalizeCandidate(original: CatalogTourCandidate, lists?: Offic
   c.metaDescEs ??= c.shortDescEs; c.metaDescEn ??= c.shortDescEn;
   if (c.imageSuggestions?.length && !c.imageSuggestions.some((s) => s.recommendedForCover)) {
     c.imageSuggestions = c.imageSuggestions.map((s, i) => (i === 0 ? { ...s, recommendedForCover: true } : s));
+  }
+
+  // --- Sin tarifas: sólo puede publicarse como informativo (sin precio, con el botón de cotizar).
+  // Si quien revisa ya eligió cómo se publica, se respeta: un "Comprable" sin tarifas queda bloqueado en la validación.
+  if (!c.prices.length && !c.informational && c.provenance!.informational?.source !== "manual") {
+    c.informational = true;
+    note("informational", "El PDF no trae tarifas: el tour se publica como informativo, sin precio y con el botón de cotizar.", true);
   }
 
   c.autoFixes = fixes.length ? fixes : undefined;

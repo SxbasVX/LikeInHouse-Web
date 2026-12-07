@@ -178,6 +178,10 @@ export function PricesSection({ draft, update, issuesFor, readOnly, onRefreshRat
           </button>;
         })}
       </div>
+      {draft.informational && !draft.prices.length && <p className="rounded-lg bg-brand-orange/10 px-3 py-2 text-sm">
+        En la web: <span className="font-semibold text-brand-orange">Solo informativo</span>, sin precio y con el botón de cotizar.</p>}
+      {!draft.informational && !draft.prices.length && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        Sin tarifas no se puede vender online: elige <strong>Informativo</strong> o agrega las tarifas abajo.</p>}
       {draft.informational && isFinite(lowest) && <p className="rounded-lg bg-brand-orange/10 px-3 py-2 text-sm">
         En la web: <span className="font-semibold text-brand-orange">Adquiérelo desde US$ {lowest.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> por persona</p>}
     </Card>
@@ -194,7 +198,7 @@ export function PricesSection({ draft, update, issuesFor, readOnly, onRefreshRat
     </Card>
     <Card title="Tarifas" description="Tarifas por persona tal como figuran en el PDF. Si había muchas combinaciones, aquí va la opción estándar y el resto queda en Condiciones › «Otras tarifas»."
       action={!readOnly && <Button size="sm" variant="outline" onClick={() => set(update, "prices", [...draft.prices, { labelEs: null, labelEn: null, ageMin: null, ageMax: null, amount: null, currency: "USD", priceType: "per_person", source: "document" }])}><Plus className="mr-1 h-4 w-4" />Tarifa</Button>}>
-      {!draft.prices.length && <p className="text-sm text-muted-foreground">El PDF no indica tarifas.</p>}
+      {!draft.prices.length && <p className="text-sm text-muted-foreground">El PDF no indica tarifas.{draft.informational ? " Se publica como informativo: los clientes piden cotización." : ""}</p>}
       {draft.prices.map((price, index) => <div key={index} className={cn("space-y-3 rounded-lg border p-3", issuesFor(`prices.${index}`).length > 0 && "border-amber-300 bg-amber-50/40")}>
         <div className="flex items-center justify-between"><span className="text-sm font-medium">Tarifa {index + 1}{price.source === "derived" && <span className="ml-2 text-xs font-normal text-muted-foreground">calculada: {price.calculation?.expression}</span>}</span>
           {!readOnly && <button type="button" aria-label="Quitar tarifa" onClick={() => set(update, "prices", draft.prices.filter((_, i) => i !== index))} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-red-700"><Trash2 className="h-4 w-4" /></button>}</div>

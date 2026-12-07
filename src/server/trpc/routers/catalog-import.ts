@@ -267,7 +267,7 @@ export const catalogImportRouter = router({
       // Duplicate confirmations only come from "No es el mismo tour".
       candidate.dismissedDuplicates = previous.success ? previous.data.dismissedDuplicates : undefined;
       const changed = (field: string) => !previous.success || JSON.stringify((previous.data as Record<string, unknown>)[field]) !== JSON.stringify((candidate as Record<string, unknown>)[field]);
-      for (const field of ["category", "difficulty", "destination", "durationDays", "durationNights", "durationHours", "prices", "schedule"] as const) {
+      for (const field of ["category", "difficulty", "destination", "durationDays", "durationNights", "durationHours", "prices", "schedule", "informational"] as const) {
         if (changed(field)) candidate.provenance[field] = { source: "manual", requiresReview: false, sourcePages: candidate.sourcePages, evidence: reviewNote };
       }
       for (const field of input.confirmedFields) candidate.provenance[field] = {

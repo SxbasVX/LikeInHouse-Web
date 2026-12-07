@@ -69,7 +69,8 @@ export function validateCatalogTour(c: CatalogTourCandidate, lists?: OfficialLis
     const agesError = familyAgesError(c.family);
     if (agesError) add("family", `Web familiar: ${agesError.message}.`, "INVALID_VALUE");
   }
-  if (!c.prices.length) add("prices", "No se encontraron tarifas.");
+  // Un informativo sin tarifas es válido: en la web sale "Solo informativo" con el botón de cotizar.
+  if (!c.prices.length && !c.informational) add("prices", "No se encontraron tarifas. Sin tarifas, el tour sólo puede publicarse como Informativo (Tarifas › Cómo se publica).");
   if (c.prices.length && !c.priceAdjustment) add("priceAdjustment", "Falta el tipo de cambio SUNAT y el margen para publicar en USD. Usa «Actualizar tipo de cambio».", "MISSING_REQUIRED");
   if (c.priceAdjustment?.rateSource === "fallback") add("priceAdjustment", "SUNAT no respondió: se usó un tipo de cambio de emergencia. Actualízalo antes de crear el tour.");
   c.prices.forEach((p, index) => {
