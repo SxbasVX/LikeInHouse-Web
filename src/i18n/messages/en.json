@@ -28,7 +28,8 @@
     "custom_trip_desc": "Tell us what you have in mind and we'll design the perfect trip for you. We reply in minutes.",
     "whatsapp_cta": "Write us on WhatsApp",
     "families": "Families",
-    "family_tag": "Familia"
+    "family_tag": "Familia",
+    "main_site": "Main site"
   },
   "home": {
     "hero_badge": "Machu Picchu & Cusco specialists since 2018",
@@ -355,10 +356,12 @@
     "who_hint": "Choose as many as you like.",
     "who_bebes": "Babies",
     "who_bebes_ages": "Ages 0–2",
+    "who_peques": "Little kids",
+    "who_peques_ages": "3 to 7 years",
     "who_ninos": "Kids",
-    "who_ninos_ages": "Ages 3–11",
+    "who_ninos_ages": "8 to 13 years",
     "who_adolescentes": "Teens",
-    "who_adolescentes_ages": "Ages 12–17",
+    "who_adolescentes_ages": "14 to 17 years",
     "who_abuelos": "Older adults",
     "who_abuelos_ages": "A more relaxed pace",
     "who_go": "Find tours for my family",
@@ -483,6 +486,30 @@
         "cta_tours": "Explore family tours",
         "main_site": "Visit Like In House"
       }
+    },
+    "perks_eyebrow": "Included in your trip",
+    "perks_title_1": "Something special for",
+    "perks_title_2": "everyone.",
+    "perks_text": "Our family trips are private, so we adapt the service to the people traveling with you.",
+    "perks_items": {
+      "bebes": [
+        "Baby carrier so you can carry them comfortably",
+        "Baby seat in the private vehicle"
+      ],
+      "peques": [
+        "Word searches, crayons and coloring pages",
+        "Umbrella stroller for 3 and 4 year olds"
+      ],
+      "ninos": [
+        "Puzzle cube featuring the archaeological sites of Cusco"
+      ],
+      "adolescentes": [
+        "Puzzle cube featuring the archaeological sites of Cusco"
+      ],
+      "abuelos": [
+        "Trekking pole for support while walking",
+        "A more relaxed pace, with breaks to rest"
+      ]
     }
   },
   "familyInvite": {

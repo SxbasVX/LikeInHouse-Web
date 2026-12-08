@@ -28,8 +28,8 @@ export function familyTourTags(tour: FamilyTagInput, locale: string): FamilyTag[
 
   // "Para toda la familia": se puede ir desde bebés (edad mínima 0 cargada a propósito).
   if (tour.minAge === 0) tags.push({ label: isEs ? "Para toda la familia" : "For the whole family", tone: "all" });
-  // "Ideal para niños": el rango recomendado termina en la niñez.
-  else if (typeof tour.recommendedAgeMax === "number" && tour.recommendedAgeMax <= 12) {
+  // "Ideal para niños": el rango recomendado termina en la niñez (hasta 13 años).
+  else if (typeof tour.recommendedAgeMax === "number" && tour.recommendedAgeMax <= 13) {
     tags.push({ label: isEs ? "Ideal para niños" : "Great for kids", tone: "kids" });
   }
 

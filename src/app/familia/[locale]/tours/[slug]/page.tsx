@@ -5,6 +5,7 @@ import { getServerCaller } from "@/lib/trpc-server";
 import { getFamilyBaseUrl } from "@/lib/family-site";
 import { buildFamilyMetadata, canViewFamilySite } from "@/lib/family-page";
 import { TourDetail } from "@/components/public/tour-detail";
+import { FamilyPerks } from "@/components/familia/family-perks";
 import { touristTripJsonLd, breadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -88,6 +89,7 @@ export default async function FamilyTourDetailPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(tripJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }} />
       <TourDetail tour={tour} />
+      <FamilyPerks locale={locale} compact />
     </div>
   );
 }

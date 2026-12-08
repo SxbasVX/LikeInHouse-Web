@@ -14,12 +14,13 @@ describe("parseTravelers", () => {
 
 describe("travelersToFilter", () => {
   it("usa la edad del menor del grupo", () => {
-    expect(travelersToFilter(["ninos", "adolescentes"])).toEqual({ youngestAge: 3 });
+    expect(travelersToFilter(["ninos", "adolescentes"])).toEqual({ youngestAge: 8 });
+    expect(travelersToFilter(["peques", "ninos"])).toEqual({ youngestAge: 3 });
     expect(travelersToFilter(["bebes", "adolescentes"])).toEqual({ youngestAge: 0 });
   });
   it("con abuelos pide tours fáciles, sin exigir edad", () => {
     expect(travelersToFilter(["abuelos"])).toEqual({ seniors: true });
-    expect(travelersToFilter(["adolescentes", "abuelos"])).toEqual({ youngestAge: 12, seniors: true });
+    expect(travelersToFilter(["adolescentes", "abuelos"])).toEqual({ youngestAge: 14, seniors: true });
   });
   it("sin selección no filtra", () => {
     expect(travelersToFilter([])).toEqual({});

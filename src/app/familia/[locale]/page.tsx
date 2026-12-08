@@ -12,6 +12,7 @@ import { FeaturedToursSection } from "@/components/public/sections/featured-tour
 import { TestimonialsSection } from "@/components/public/sections/testimonials";
 import { FAQSection } from "@/components/public/sections/faq";
 import { FamilyHero } from "@/components/familia/family-hero";
+import { FamilyPerks } from "@/components/familia/family-perks";
 import { FamilyCarousel } from "@/components/familia/family-carousel";
 import { FamilyQuoteButton } from "@/components/familia/family-quote-button";
 import { SectionHeading } from "@/components/familia/section-heading";
@@ -144,6 +145,9 @@ export default async function FamilyHomePage({ params }: { params: Promise<{ loc
         </div>
         {images.gallery.length < 3 && <SoftWave position="bottom" />}
       </section>
+
+      {/* Lo que incluimos para cada integrante */}
+      <FamilyPerks locale={locale} />
 
       {/* Emoción compartida: así se vive el Perú en familia (fotos reales del panel) */}
       {images.gallery.length >= 3 && (

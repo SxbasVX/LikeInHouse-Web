@@ -1,10 +1,13 @@
 // "¿Quiénes viajan?" de la web familiar. Cada grupo es un hilo con su color, y la
 // selección viaja en la URL del catálogo: /tours?viajan=ninos,abuelos
 
+// Edades: bebés 0–2, niños pequeños 3–7, niños 8–13, adolescentes 14–17 y adultos mayores.
+// La clave "abuelos" se mantiene por los enlaces ya compartidos; en pantalla dice "Adultos mayores".
 export const TRAVELER_GROUPS = [
   { key: "bebes", minAge: 0, thread: "#F2B33D" },
-  { key: "ninos", minAge: 3, thread: "#F2B33D" },
-  { key: "adolescentes", minAge: 12, thread: "#FC451F" },
+  { key: "peques", minAge: 3, thread: "#F2B33D" },
+  { key: "ninos", minAge: 8, thread: "#FC451F" },
+  { key: "adolescentes", minAge: 14, thread: "#FC451F" },
   { key: "abuelos", minAge: null, thread: "#7A2A24" },
 ] as const;
 

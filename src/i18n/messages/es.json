@@ -28,7 +28,8 @@
     "custom_trip_desc": "Cuéntanos qué tienes en mente y diseñaremos el viaje perfecto para ti. Respondemos en minutos.",
     "whatsapp_cta": "Escríbenos por WhatsApp",
     "families": "Familias",
-    "family_tag": "Familia"
+    "family_tag": "Familia",
+    "main_site": "Web principal"
   },
   "home": {
     "hero_badge": "Especialistas en Machu Picchu y Cusco desde 2018",
@@ -355,10 +356,12 @@
     "who_hint": "Puedes elegir varios.",
     "who_bebes": "Bebés",
     "who_bebes_ages": "0 a 2 años",
+    "who_peques": "Niños pequeños",
+    "who_peques_ages": "3 a 7 años",
     "who_ninos": "Niños",
-    "who_ninos_ages": "3 a 11 años",
+    "who_ninos_ages": "8 a 13 años",
     "who_adolescentes": "Adolescentes",
-    "who_adolescentes_ages": "12 a 17 años",
+    "who_adolescentes_ages": "14 a 17 años",
     "who_abuelos": "Adultos mayores",
     "who_abuelos_ages": "Un ritmo más tranquilo",
     "who_go": "Encontrar tours para mi familia",
@@ -483,6 +486,30 @@
         "cta_tours": "Explorar tours familiares",
         "main_site": "Conocer Like In House"
       }
+    },
+    "perks_eyebrow": "Incluido en tu viaje",
+    "perks_title_1": "Algo especial para",
+    "perks_title_2": "cada integrante.",
+    "perks_text": "Nuestros viajes en familia son en privado, así que adaptamos el servicio a quienes viajan contigo.",
+    "perks_items": {
+      "bebes": [
+        "Canguro portabebés para cargarlos con comodidad",
+        "Asiento para bebé en la movilidad privada"
+      ],
+      "peques": [
+        "Pupiletras, colores y hojas para pintar",
+        "Coche bastón para los de 3 y 4 años"
+      ],
+      "ninos": [
+        "Cubo mágico con imágenes de los sitios arqueológicos de Cusco"
+      ],
+      "adolescentes": [
+        "Cubo mágico con imágenes de los sitios arqueológicos de Cusco"
+      ],
+      "abuelos": [
+        "Bastón de trekking como apoyo al caminar",
+        "Un ritmo más tranquilo, con pausas para descansar"
+      ]
     }
   },
   "familyInvite": {

@@ -2,7 +2,7 @@
 // Cada trazo usa pathLength={1} para poder "dibujarse" con CSS (.family-draw).
 import type { SVGProps } from "react";
 
-export type FamilyIconName = "stroller" | "kite" | "mountain" | "map" | "tea";
+export type FamilyIconName = "stroller" | "kite" | "cube" | "mountain" | "map" | "tea";
 
 const COMMON: SVGProps<SVGSVGElement> = {
   viewBox: "0 0 24 24",
@@ -25,6 +25,10 @@ const SHAPES: Record<FamilyIconName, { paths: string[]; circles?: Array<[number,
   // Niños: cometa con cola
   kite: {
     paths: ["M12 2.5l5 6.5-5 8-5-8Z", "M7 9h10", "M12 2.5v14.5", "M12 17c-1.6 1.4 1.6 2.4 0 3.8", "M10.3 19.2l1.7.6 1.7-.6"],
+  },
+  // Niños de 8 a 13: cubo mágico
+  cube: {
+    paths: ["M12 2.5 20.5 7v10L12 21.5 3.5 17V7Z", "M3.5 7 12 11.5 20.5 7", "M12 11.5v10", "M7.75 9.25v10", "M16.25 9.25v10", "M7.75 4.75l8.5 4.5"],
   },
   // Adolescentes: montaña con bandera (el reto)
   mountain: {

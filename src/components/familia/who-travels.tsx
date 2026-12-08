@@ -19,7 +19,8 @@ interface WhoTravelsProps {
 // Ícono y color de cada generación (colores de la marca).
 const LOOK: Record<TravelerGroup, { icon: FamilyIconName; color: string }> = {
   bebes: { icon: "stroller", color: "#E0A126" },
-  ninos: { icon: "kite", color: "#FC451F" },
+  peques: { icon: "kite", color: "#FC451F" },
+  ninos: { icon: "cube", color: "#2F7FD8" },
   adolescentes: { icon: "mountain", color: "#15A58E" },
   abuelos: { icon: "tea", color: "#441514" },
 };
@@ -46,7 +47,7 @@ export function WhoTravels({ initial = [], mode, title }: WhoTravelsProps) {
         <p className="text-xs text-gray-500 sm:text-sm">{t("who_hint")}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
         {TRAVELER_GROUPS.map((g) => {
           const on = picked.includes(g.key);
           const look = LOOK[g.key];
@@ -57,7 +58,7 @@ export function WhoTravels({ initial = [], mode, title }: WhoTravelsProps) {
               aria-pressed={on}
               onClick={() => toggle(g.key)}
               className={cn(
-                "family-pop relative flex min-h-[92px] flex-col items-start justify-between gap-3 rounded-2xl border-2 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 sm:min-h-[104px] sm:p-4",
+                "family-pop relative flex min-h-[92px] last:col-span-2 sm:last:col-span-1 flex-col items-start justify-between gap-3 rounded-2xl border-2 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 sm:min-h-[104px] sm:p-4",
                 on ? "border-brand-orange bg-brand-orange/[0.06]" : "border-gray-100 bg-gray-50/60 hover:border-gray-200 hover:bg-white"
               )}
             >

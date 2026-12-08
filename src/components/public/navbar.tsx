@@ -20,6 +20,7 @@ import { useCartStore, useCartHydration } from "@/lib/cart-store";
 import Image from "next/image";
 import { parseAirbnbListings, type AirbnbListing } from "@/lib/airbnb";
 import { getFamilyBaseUrl, isFamilySitePublished } from "@/lib/family-site";
+import { getBaseUrl } from "@/lib/seo";
 
 const rightLinks = [
   { key: "about", href: "/nosotros" },
@@ -103,10 +104,14 @@ export function Navbar({ variant = "general" }: { variant?: "general" | "family"
     refetchOnWindowFocus: false,
   });
   const airbnbListings = isFamily ? [] : parseAirbnbListings(settings as Record<string, unknown> | null | undefined);
-  // Enlace a la web familiar (otro dominio): sólo cuando está publicada
-  const familyHref = !isFamily && isFamilySitePublished(settings as Record<string, unknown> | null | undefined)
-    ? `${getFamilyBaseUrl()}/${locale}`
-    : null;
+  // Enlace a la otra web (otro dominio): desde la general a la familiar (sólo si está publicada)
+  // y desde la familiar de vuelta a la general.
+  const familyHref = isFamily
+    ? `${getBaseUrl()}/${locale}`
+    : isFamilySitePublished(settings as Record<string, unknown> | null | undefined)
+      ? `${getFamilyBaseUrl()}/${locale}`
+      : null;
+  const crossLabel = isFamily ? t("main_site") : t("families");
 
   const destinations = toursByDest ? Object.keys(toursByDest) : [];
 
@@ -164,7 +169,7 @@ export function Navbar({ variant = "general" }: { variant?: "general" | "family"
               ))}
               {familyHref && (
                 <a href={familyHref} className="relative z-10 px-5 py-2.5 rounded-full text-[13px] font-medium transition-colors duration-200 text-white/85 hover:text-white hover:bg-white/10">
-                  {t("families")}
+                  {crossLabel}
                 </a>
               )}
             </nav>
@@ -212,7 +217,7 @@ export function Navbar({ variant = "general" }: { variant?: "general" | "family"
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
-              <MobileMenuContent t={t} isEs={isEs} cartCount={safeCartCount} switchLocale={switchLocale} intlRouter={intlRouter} setMobileOpen={setMobileOpen} airbnbListings={airbnbListings} familyHref={familyHref} isFamily={isFamily} />
+              <MobileMenuContent t={t} isEs={isEs} cartCount={safeCartCount} switchLocale={switchLocale} intlRouter={intlRouter} setMobileOpen={setMobileOpen} airbnbListings={airbnbListings} familyHref={familyHref} crossLabel={crossLabel} isFamily={isFamily} />
             </Sheet>
           </div>
         </div>
@@ -256,7 +261,7 @@ export function Navbar({ variant = "general" }: { variant?: "general" | "family"
           ))}
           {familyHref && (
             <a href={familyHref} className="relative z-10 px-4 py-2 rounded-full text-[13px] font-medium transition-colors duration-200 text-gray-600 hover:text-brand-darkRed hover:bg-gray-100">
-              {t("families")}
+              {crossLabel}
             </a>
           )}
         </nav>
@@ -305,7 +310,7 @@ export function Navbar({ variant = "general" }: { variant?: "general" | "family"
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <MobileMenuContent t={t} isEs={isEs} cartCount={safeCartCount} switchLocale={switchLocale} intlRouter={intlRouter} setMobileOpen={setMobileOpen} airbnbListings={airbnbListings} familyHref={familyHref} isFamily={isFamily} />
+            <MobileMenuContent t={t} isEs={isEs} cartCount={safeCartCount} switchLocale={switchLocale} intlRouter={intlRouter} setMobileOpen={setMobileOpen} airbnbListings={airbnbListings} familyHref={familyHref} crossLabel={crossLabel} isFamily={isFamily} />
           </Sheet>
         </div>
       </div>
@@ -327,13 +332,14 @@ function FamilyMark({ onDark = false }: { onDark?: boolean }) {
 }
 
 // ─── Shared Mobile Menu Content ───────────────────────────────────────────────
-function MobileMenuContent({ t, isEs, cartCount, switchLocale, intlRouter, setMobileOpen, airbnbListings, familyHref, isFamily }: {
+function MobileMenuContent({ t, isEs, cartCount, switchLocale, intlRouter, setMobileOpen, airbnbListings, familyHref, crossLabel, isFamily }: {
   t: any; isEs: boolean; cartCount: number;
   switchLocale: (loc: "es" | "en") => void;
   intlRouter: any;
   setMobileOpen: (v: boolean) => void;
   airbnbListings: AirbnbListing[];
   familyHref: string | null;
+  crossLabel: string;
   isFamily: boolean;
 }) {
   return (
@@ -377,7 +383,7 @@ function MobileMenuContent({ t, isEs, cartCount, switchLocale, intlRouter, setMo
         ))}
         {familyHref && (
           <a href={familyHref} onClick={() => setMobileOpen(false)} className="flex justify-between items-center group">
-            <span className="text-3xl font-medium text-black group-hover:text-brand-orange transition-colors">{t("families")}</span>
+            <span className="text-3xl font-medium text-black group-hover:text-brand-orange transition-colors">{crossLabel}</span>
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-black group-hover:bg-brand-orange group-hover:text-white transition-colors">
               <ArrowUpRight className="h-5 w-5" />
             </div>
