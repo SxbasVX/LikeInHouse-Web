@@ -19,7 +19,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const locale = await getCardLocale();
   const role = (locale === "en" && card.roleEn) || card.roleEs;
   const title = `${card.name} · Like In House`;
-  const description = role ? `${role} · ${CARD_COPY[locale].tagline}` : CARD_COPY[locale].tagline;
+  const tagline = CARD_COPY[locale].tagline[card.tagline];
+  const description = role ? `${role} · ${tagline}` : tagline;
   return {
     title,
     description,
@@ -106,7 +107,7 @@ export default async function BusinessCardPage({ params }: Props) {
           {role && <p className="mt-1 font-serif text-xl italic text-brand-orange">{role}</p>}
           {/* La marca ya está en el logo de la portada: aquí sólo la descripción */}
           <p className="mt-3 text-[11px] font-semibold uppercase leading-relaxed tracking-[0.12em] text-brand-teal sm:text-xs sm:tracking-[0.16em]">
-            {t.tagline}
+            {t.tagline[card.tagline]}
           </p>
 
           <div className="mt-8 space-y-3">
@@ -123,20 +124,20 @@ export default async function BusinessCardPage({ params }: Props) {
               </a>
             ))}
 
-            {(tels.length > 0 || card.email) && (
-              <div className={`grid gap-3 ${callsInline && tels.length === 1 && card.email ? "grid-cols-2" : "grid-cols-1"}`}>
+            {(tels.length > 0 || card.emails.length > 0) && (
+              <div className={`grid gap-3 ${callsInline && tels.length === 1 && card.emails.length === 1 ? "grid-cols-2" : "grid-cols-1"}`}>
                 {tels.map(({ href, number }) => (
                   <a key={href} href={href} className={`${btnBase} border border-gray-200 bg-white text-brand-darkRed hover:border-brand-darkRed`}>
                     <Phone className="h-4 w-4" aria-hidden="true" />
                     {callsInline ? t.call : <span>{t.call} <span className="font-normal text-gray-500">· {number}</span></span>}
                   </a>
                 ))}
-                {card.email && (
-                  <a href={`mailto:${card.email}`} className={`${btnBase} border border-gray-200 bg-white text-brand-darkRed hover:border-brand-darkRed`}>
-                    <Mail className="h-4 w-4" aria-hidden="true" />
-                    {t.email}
+                {card.emails.map((email) => (
+                  <a key={email} href={`mailto:${email}`} className={`${btnBase} min-w-0 border border-gray-200 bg-white text-brand-darkRed hover:border-brand-darkRed`}>
+                    <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {card.emails.length > 1 ? <span className="truncate font-normal">{email}</span> : t.email}
                   </a>
-                )}
+                ))}
               </div>
             )}
 

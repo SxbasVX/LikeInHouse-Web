@@ -36,13 +36,41 @@ const phoneList = z
   })
   .pipe(z.array(z.string().max(30, "Número demasiado largo")).max(BUSINESS_CARD_PHONES_MAX, `Máximo ${BUSINESS_CARD_PHONES_MAX} números`));
 
-// Las primeras tarjetas guardaban un solo número en `phone`/`whatsapp`: se pasan a listas.
+export const BUSINESS_CARD_EMAILS_MAX = 4;
+
+export const BUSINESS_CARD_TAGLINES = ["agency", "guide"] as const;
+export type BusinessCardTagline = (typeof BUSINESS_CARD_TAGLINES)[number];
+
+// Lista de correos: se separan los escritos juntos ("a@x.com, b@x.com") y se descartan vacíos y repetidos.
+const emailList = z
+  .array(z.string().trim().max(250))
+  .default([])
+  .transform((list) => {
+    const seen = new Set<string>();
+    return list
+      .flatMap((v) => v.split(/[\s,;|/]+/))
+      .map((v) => v.trim())
+      .filter((v) => {
+        const key = v.toLowerCase();
+        if (!v || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  })
+  .pipe(
+    z
+      .array(z.string().email("Correo inválido").max(120))
+      .max(BUSINESS_CARD_EMAILS_MAX, `Máximo ${BUSINESS_CARD_EMAILS_MAX} correos`),
+  );
+
+// Las primeras tarjetas guardaban un solo número en `phone`/`whatsapp` y un solo `email`: se pasan a listas.
 function upgradeLegacyCard(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const { phone, whatsapp, ...rest } = value as Record<string, unknown>;
+  const { phone, whatsapp, email, ...rest } = value as Record<string, unknown>;
   const out: Record<string, unknown> = { ...rest };
   if (out.phones === undefined && typeof phone === "string") out.phones = [phone];
   if (out.whatsapps === undefined && typeof whatsapp === "string") out.whatsapps = [whatsapp];
+  if (out.emails === undefined && typeof email === "string") out.emails = [email];
   return out;
 }
 
@@ -59,7 +87,9 @@ const businessCardObject = z.object({
   phones: phoneList,
   // Vacío = se usa el primer celular para WhatsApp.
   whatsapps: phoneList,
-  email: z.union([z.literal(""), z.string().trim().email("Correo inválido").max(120)]).default(""),
+  emails: emailList,
+  // Texto bajo el cargo: "Tour operadora y agencia de viajes en Perú" o "Guía oficial de turismo".
+  tagline: z.enum(BUSINESS_CARD_TAGLINES).catch("agency").default("agency"),
   photoUrl: z.union([z.literal(""), z.string().url().startsWith("https://").max(1000)]).default(""),
   active: z.boolean().default(true),
 });
@@ -169,7 +199,7 @@ export function buildVCard(
   for (const digits of card.whatsapps.map(phoneDigits)) {
     if (digits && !phones.includes(digits)) lines.push(`TEL;TYPE=CELL:+${digits}`);
   }
-  if (card.email) lines.push(`EMAIL;TYPE=INTERNET,WORK:${card.email}`);
+  card.emails.forEach((email, i) => lines.push(`EMAIL;TYPE=INTERNET,WORK${i === 0 ? ",PREF" : ""}:${email}`));
   lines.push(`URL:${opts.website}`);
   lines.push(`NOTE:${escapeVCard(`Tarjeta digital: ${opts.cardUrl}`)}`);
   if (opts.photo) lines.push(`PHOTO;ENCODING=b;TYPE=${opts.photo.type}:${opts.photo.base64}`);

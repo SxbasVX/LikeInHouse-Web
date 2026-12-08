@@ -7,6 +7,7 @@ import { trpc } from "@/lib/trpc";
 import { useToast } from "@/hooks/use-toast";
 import { formatTrpcError } from "@/lib/trpc-error";
 import {
+  BUSINESS_CARD_EMAILS_MAX,
   BUSINESS_CARD_PHONES_MAX,
   BUSINESS_CARDS_MAX,
   businessCardSchema,
@@ -31,7 +32,8 @@ const EMPTY: BusinessCard = {
   roleEn: "",
   phones: [],
   whatsapps: [],
-  email: "",
+  emails: [],
+  tagline: "agency",
   photoUrl: "",
   active: true,
 };
@@ -262,7 +264,7 @@ function BusinessCardDialog({
       nextErrors.slug = "Ese enlace ya lo usa otra tarjeta";
     }
     const hasNumber = [...card.phones, ...card.whatsapps].some((n) => n.trim());
-    if (!hasNumber && !card.email.trim()) {
+    if (!hasNumber && !card.emails.some((m) => m.trim())) {
       nextErrors.phones = "Pon al menos un celular, WhatsApp o correo";
     }
     setErrors(nextErrors);
@@ -315,6 +317,26 @@ function BusinessCardDialog({
               <div className="grid gap-4 sm:grid-cols-2">
                 {field("roleEs", "Cargo (español)", { placeholder: "Asesora de viajes" })}
                 {field("roleEn", "Cargo (inglés)", { placeholder: "Travel advisor" }, "Se muestra si el teléfono está en inglés")}
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label id="card-tagline-label">Texto bajo el cargo</Label>
+                  <div role="radiogroup" aria-labelledby="card-tagline-label" className="grid gap-2 sm:grid-cols-2">
+                    {([
+                      ["agency", "Tour operadora y agencia de viajes en Perú"],
+                      ["guide", "Guía oficial de turismo"],
+                    ] as const).map(([value, text]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={card.tagline === value}
+                        onClick={() => set("tagline", value)}
+                        className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${card.tagline === value ? "border-brand-teal bg-brand-teal/10 font-medium text-brand-darkRed" : "border-input hover:bg-muted"}`}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <PhoneListField
@@ -336,7 +358,15 @@ function BusinessCardDialog({
                   hint="Vacío: se usa el primer celular."
                 />
               </div>
-              {field("email", "Correo", { placeholder: "karina@likeinhouseperu.com", type: "email", inputMode: "email" })}
+              <PhoneListField
+                id="card-emails"
+                label="Correos"
+                placeholder="karina@likeinhouseperu.com"
+                values={card.emails}
+                onChange={(v) => set("emails", v)}
+                error={errors.emails}
+                kind="email"
+              />
               <div className="flex items-center gap-2">
                 <Switch id="card-active" checked={card.active} onCheckedChange={(v) => set("active", v)} />
                 <Label htmlFor="card-active">Tarjeta activa</Label>
@@ -368,6 +398,7 @@ function PhoneListField({
   onChange,
   error,
   hint,
+  kind = "tel",
 }: {
   id: string;
   label: string;
@@ -376,7 +407,11 @@ function PhoneListField({
   onChange: (values: string[]) => void;
   error?: string;
   hint?: string;
+  /** "tel" para celulares y WhatsApp, "email" para correos. */
+  kind?: "tel" | "email";
 }) {
+  const isEmail = kind === "email";
+  const max = isEmail ? BUSINESS_CARD_EMAILS_MAX : BUSINESS_CARD_PHONES_MAX;
   const rows = values.length > 0 ? values : [""];
   const update = (i: number, value: string) => onChange(rows.map((v, j) => (j === i ? value : v)));
   const remove = (i: number) => onChange(rows.filter((_, j) => j !== i));
@@ -390,8 +425,9 @@ function PhoneListField({
             <Input
               id={`${id}-${i}`}
               value={value}
-              placeholder={i === 0 ? placeholder : "Otro número"}
-              inputMode="tel"
+              placeholder={i === 0 ? placeholder : isEmail ? "Otro correo" : "Otro número"}
+              type={isEmail ? "email" : "text"}
+              inputMode={isEmail ? "email" : "tel"}
               autoComplete="off"
               aria-label={i === 0 ? undefined : `${label} ${i + 1}`}
               aria-invalid={!!error}
@@ -405,9 +441,9 @@ function PhoneListField({
           </div>
         ))}
       </div>
-      {rows.length < BUSINESS_CARD_PHONES_MAX && rows[rows.length - 1]?.trim() && (
+      {rows.length < max && rows[rows.length - 1]?.trim() && (
         <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => onChange([...rows, ""])}>
-          <Plus className="mr-1 h-3.5 w-3.5" /> Agregar otro número
+          <Plus className="mr-1 h-3.5 w-3.5" /> {isEmail ? "Agregar otro correo" : "Agregar otro número"}
         </Button>
       )}
       {error ? <p className="text-xs text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}

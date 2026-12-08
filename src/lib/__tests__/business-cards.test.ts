@@ -107,3 +107,34 @@ describe("números escritos juntos", () => {
     expect(splitPhones("+51 913 406 888")).toEqual(["+51 913 406 888"]);
   });
 });
+
+describe("varios correos por tarjeta", () => {
+  it("convierte el correo único de las tarjetas antiguas en lista", () => {
+    const c = businessCardSchema.parse({ slug: "ana", name: "Ana", email: "ana@likeinhouseperu.com" });
+    expect(c.emails).toEqual(["ana@likeinhouseperu.com"]);
+    expect(c).not.toHaveProperty("email");
+    expect(businessCardSchema.parse({ slug: "ana", name: "Ana", email: "" }).emails).toEqual([]);
+  });
+
+  it("separa los escritos juntos, descarta vacíos y repetidos y valida", () => {
+    const c = businessCardSchema.parse({ slug: "ana", name: "Ana", emails: ["a@x.com, b@x.com", "", "A@X.com", "c@x.com"] });
+    expect(c.emails).toEqual(["a@x.com", "b@x.com", "c@x.com"]);
+    expect(businessCardSchema.safeParse({ slug: "ana", name: "Ana", emails: ["no-es-correo"] }).success).toBe(false);
+    expect(businessCardSchema.safeParse({ slug: "ana", name: "Ana", emails: ["a@x.com", "b@x.com", "c@x.com", "d@x.com", "e@x.com"] }).success).toBe(false);
+  });
+
+  it("pone todos los correos en el contacto, el primero como principal", () => {
+    const c = businessCardSchema.parse({ slug: "ana", name: "Ana", emails: ["a@x.com", "b@x.com", "c@x.com"] });
+    const vcf = buildVCard(c, { company: "Like In House", cardUrl: "https://x/tarjeta/ana", website: "https://x" });
+    expect(vcf).toContain("EMAIL;TYPE=INTERNET,WORK,PREF:a@x.com");
+    expect(vcf.match(/^EMAIL/gm)).toHaveLength(3);
+  });
+});
+
+describe("texto bajo el cargo", () => {
+  it("es agencia por defecto y acepta guía oficial; un valor raro vuelve a agencia", () => {
+    expect(businessCardSchema.parse({ slug: "ana", name: "Ana" }).tagline).toBe("agency");
+    expect(businessCardSchema.parse({ slug: "ana", name: "Ana", tagline: "guide" }).tagline).toBe("guide");
+    expect(businessCardSchema.parse({ slug: "ana", name: "Ana", tagline: "otro" }).tagline).toBe("agency");
+  });
+});
