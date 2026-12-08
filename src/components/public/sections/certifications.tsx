@@ -4,15 +4,7 @@ import { useLocale } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { trpc } from "@/lib/trpc";
 import { Award } from "lucide-react";
-
-const CERT_NAMES = [
-  "Mincetur",
-  "PromPerú",
-  "Y tú qué planes?",
-  "Gercetur Cusco",
-  "Dircetur Tumbes",
-  "Certificado Caltur Oro",
-];
+import { allCertifications, certImageKey, certLinkKey } from "@/lib/certifications";
 
 export function CertificationsSection() {
   const locale = useLocale();
@@ -24,11 +16,12 @@ export function CertificationsSection() {
     return (settings as Record<string, string>)[key] || "";
   };
 
-  const items = [1, 2, 3, 4, 5, 6]
-    .map((i) => ({
-      url: getSetting(`footerLogo${i}Url`),
-      link: getSetting(`footerLogo${i}Link`),
-      name: CERT_NAMES[i - 1],
+  // Los 6 fijos más los agregados en Contenido > Configuración; sólo los que tienen logo.
+  const items = allCertifications(settings as Record<string, unknown> | undefined)
+    .map((c) => ({
+      url: getSetting(certImageKey(c.slot)),
+      link: getSetting(certLinkKey(c.slot)),
+      name: c.name,
     }))
     .filter((item) => item.url);
 

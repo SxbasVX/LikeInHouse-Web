@@ -2,6 +2,17 @@
 
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import {
+  BASE_CERTIFICATIONS,
+  CERTIFICATION_EXTRAS_KEY,
+  CERTIFICATION_EXTRAS_MAX,
+  CERTIFICATION_NAME_MAX,
+  certImageKey,
+  certLinkKey,
+  nextCertificationSlot,
+  parseCertificationExtras,
+  type CertificationSlot,
+} from "@/lib/certifications";
 import type { RouterOutput } from "@/types";
 import DOMPurify from "dompurify";
 
@@ -1244,20 +1255,13 @@ const PREDEFINED_SETTINGS = [
 ] as const;
 
 const DEPRECATED_SETTING_KEYS = new Set([
+  CERTIFICATION_EXTRAS_KEY, // se maneja en la tarjeta "Certificaciones y Avales"
   "proteccionDatosUrl",
   "currencyDisplayEnabled",
   "penExchangeRateMode",
   "penExchangeRate",
 ]);
 
-const CERTIFICATIONS = [
-  { slot: 1, name: "Mincetur",        description: "Ministerio de Comercio Exterior y Turismo" },
-  { slot: 2, name: "PromPerú",        description: "Comisión de Promoción del Perú" },
-  { slot: 3, name: "Y tú qué planes?", description: "Marca turística del Perú" },
-  { slot: 4, name: "Gercetur Cusco",  description: "Gerencia Regional de Comercio Exterior y Turismo" },
-  { slot: 5, name: "Dircetur Tumbes", description: "Dirección Regional de Comercio Exterior y Turismo" },
-  { slot: 6, name: "Certificado Caltur Oro", description: "Certificado Calidad Turística Oro" },
-] as const;
 
 // ===== Settings =====
 function SettingsSection() {
@@ -1390,7 +1394,9 @@ function SettingsSection() {
       {/* Certificaciones / Avales */}
       <CertificationsSettings
         getSettingValue={getSettingValue}
+        extrasValue={settings?.find((s: Setting) => s.key === CERTIFICATION_EXTRAS_KEY)?.value}
         onSave={handleQuickSave}
+        onSaveJson={(key, value) => upsertSetting.mutate({ key, value })}
         isPending={upsertSetting.isPending}
       />
 
@@ -1887,14 +1893,38 @@ function AirbnbListingsSettings({
   );
 }
 
-// Certificaciones / Avales — grid de 5 cards con ImageUpload + Link
+// Certificaciones / Avales — los 6 fijos más los que se agreguen, cada uno con logo y link
 function CertificationsSettings({
-  getSettingValue, onSave, isPending,
+  getSettingValue, extrasValue, onSave, onSaveJson, isPending,
 }: {
   getSettingValue: (key: string) => string;
+  extrasValue: unknown;
   onSave: (key: string, value: string) => void;
+  onSaveJson: (key: string, value: unknown) => void;
   isPending: boolean;
 }) {
+  const extras = parseCertificationExtras(extrasValue);
+  const [newName, setNewName] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+  const [toDelete, setToDelete] = useState<CertificationSlot | null>(null);
+  const canAdd = extras.length < CERTIFICATION_EXTRAS_MAX;
+
+  const handleAdd = () => {
+    const name = newName.trim();
+    if (!name) return;
+    const next = [...extras, { slot: nextCertificationSlot(extras), name, description: newDescription.trim() }];
+    onSaveJson(CERTIFICATION_EXTRAS_KEY, next);
+    setNewName("");
+    setNewDescription("");
+  };
+
+  const handleDelete = (cert: CertificationSlot) => {
+    onSaveJson(CERTIFICATION_EXTRAS_KEY, extras.filter((c) => c.slot !== cert.slot));
+    if (getSettingValue(certImageKey(cert.slot))) onSave(certImageKey(cert.slot), "");
+    if (getSettingValue(certLinkKey(cert.slot))) onSave(certLinkKey(cert.slot), "");
+    setToDelete(null);
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -1906,36 +1936,89 @@ function CertificationsSettings({
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {CERTIFICATIONS.map((cert) => (
+          {[...BASE_CERTIFICATIONS, ...extras].map((cert) => (
             <CertificationCard
               key={cert.slot}
               cert={cert}
-              imageUrl={getSettingValue(`footerLogo${cert.slot}Url`)}
-              linkUrl={getSettingValue(`footerLogo${cert.slot}Link`)}
+              imageUrl={getSettingValue(certImageKey(cert.slot))}
+              linkUrl={getSettingValue(certLinkKey(cert.slot))}
               onSave={onSave}
+              onDelete={cert.slot > BASE_CERTIFICATIONS.length ? () => setToDelete(cert) : undefined}
               isPending={isPending}
             />
           ))}
+
+          {/* Agregar un certificado nuevo */}
+          <div className="rounded-lg border border-dashed p-4 space-y-3">
+            <p className="font-semibold text-sm">Agregar certificado</p>
+            {canAdd ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cert-new-name" className="text-xs font-medium">Nombre</Label>
+                  <Input
+                    id="cert-new-name"
+                    value={newName}
+                    maxLength={CERTIFICATION_NAME_MAX}
+                    onChange={(e) => setNewName(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
+                    placeholder="Ej. Travelers' Choice 2026"
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cert-new-desc" className="text-xs font-medium">Descripción (opcional)</Label>
+                  <Input
+                    id="cert-new-desc"
+                    value={newDescription}
+                    maxLength={CERTIFICATION_NAME_MAX * 2}
+                    onChange={(e) => setNewDescription(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
+                    placeholder="Ej. Premio de Tripadvisor"
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <Button size="sm" onClick={handleAdd} disabled={isPending || !newName.trim()} className="w-full">
+                  <Plus className="mr-1.5 h-4 w-4" /> Agregar
+                </Button>
+                <p className="text-xs text-muted-foreground">Después sube su logo y, si quieres, su link.</p>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">Llegaste al máximo de certificados. Quita uno para agregar otro.</p>
+            )}
+          </div>
         </div>
       </CardContent>
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(o) => !o && setToDelete(null)}
+        title={`¿Quitar "${toDelete?.name ?? ""}"?`}
+        description="Se quita de la web junto con su logo y su link."
+        confirmLabel="Quitar"
+        destructive
+        isPending={isPending}
+        onConfirm={() => toDelete && handleDelete(toDelete)}
+      />
     </Card>
   );
 }
 
 function CertificationCard({
-  cert, imageUrl, linkUrl, onSave, isPending,
+  cert, imageUrl, linkUrl, onSave, onDelete, isPending,
 }: {
-  cert: { slot: number; name: string; description: string };
+  cert: CertificationSlot;
   imageUrl: string;
   linkUrl: string;
   onSave: (key: string, value: string) => void;
+  /** Sólo los certificados agregados se pueden quitar. */
+  onDelete?: () => void;
   isPending: boolean;
 }) {
   const [link, setLink] = useState(linkUrl);
   const [linkDirty, setLinkDirty] = useState(false);
 
-  const imageKey = `footerLogo${cert.slot}Url`;
-  const linkKey = `footerLogo${cert.slot}Link`;
+  const imageKey = certImageKey(cert.slot);
+  const linkKey = certLinkKey(cert.slot);
 
   const handleImageChange = (url: string) => onSave(imageKey, url);
   const handleImageRemove = () => onSave(imageKey, "");
@@ -1947,9 +2030,16 @@ function CertificationCard({
 
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">
-      <div>
-        <p className="font-semibold text-sm">{cert.name}</p>
-        <p className="text-xs text-muted-foreground">{cert.description}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-semibold text-sm">{cert.name}</p>
+          {cert.description && <p className="text-xs text-muted-foreground">{cert.description}</p>}
+        </div>
+        {onDelete && (
+          <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-muted-foreground hover:text-destructive" onClick={onDelete} disabled={isPending} aria-label={`Quitar ${cert.name}`}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        )}
       </div>
 
       {/* Preview + upload */}
