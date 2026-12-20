@@ -9,19 +9,23 @@ import Image from "next/image";
 
 const DEFAULT_HERO_BG = DEFAULT_HERO_IMAGE;
 
-// Regiones / destinos peruanos para filtro rápido. Se envían como ?destination=
-// que el server hace contains-insensitive sobre Tour.destination.
+// Destinos para filtro rápido. `destination` se envía como ?destination= y el server
+// hace contains-insensitive sobre Tour.destination; `label` es lo que se lee en el botón.
 const QUICK_DESTINATIONS = [
-  "Cusco",
-  "Machu Picchu",
-  "Lima",
-  "Ica",
-  "Arequipa",
-  "Puno",
-  "Ancash",
-  "Tumbes",
-  "Lambayeque",
-  "Trujillo",
+  { label: "Cusco", destination: "Cusco" },
+  { label: "Machu Picchu", destination: "Machu Picchu" },
+  { label: "Lima", destination: "Lima" },
+  { label: "Ica", destination: "Ica" },
+  { label: "Arequipa", destination: "Arequipa" },
+  { label: "Puno", destination: "Puno" },
+  { label: "Huaraz", destination: "Huaraz" },
+  { label: "Tumbes", destination: "Tumbes" },
+  { label: "Lambayeque", destination: "Lambayeque" },
+  { label: "Trujillo", destination: "Trujillo" },
+  // Los tours de Tambopata están registrados en la ciudad "Puerto Maldonado".
+  { label: "Tambopata", destination: "Puerto Maldonado" },
+  { label: "La Paz (Bolivia)", destination: "La Paz" },
+  { label: "Uyuni (Bolivia)", destination: "Uyuni" },
 ];
 
 interface HeroProps {
@@ -41,8 +45,8 @@ export function HeroSection({ title, subtitle, imageUrl }: HeroProps = {}) {
     router.push(q ? `/tours?search=${encodeURIComponent(q)}` : "/tours");
   }
 
-  function handleQuickDestination(region: string) {
-    router.push(`/tours?destination=${encodeURIComponent(region)}`);
+  function handleQuickDestination(destination: string) {
+    router.push(`/tours?destination=${encodeURIComponent(destination)}`);
   }
 
   return (
@@ -153,14 +157,14 @@ export function HeroSection({ title, subtitle, imageUrl }: HeroProps = {}) {
             style={{ opacity: 0, animation: "hero-fade 0.6s ease-out 1100ms forwards" }}
           >
             <div className="flex sm:flex-wrap sm:justify-center gap-2 w-max sm:w-auto">
-              {QUICK_DESTINATIONS.map((region) => (
+              {QUICK_DESTINATIONS.map(({ label, destination }) => (
                 <button
-                  key={region}
+                  key={label}
                   type="button"
-                  onClick={() => handleQuickDestination(region)}
+                  onClick={() => handleQuickDestination(destination)}
                   className="shrink-0 rounded-full px-3.5 sm:px-4 py-1.5 text-xs sm:text-sm font-medium transition-all backdrop-blur-md border border-white/40 bg-white/10 text-white hover:bg-brand-orange hover:border-brand-orange whitespace-nowrap"
                 >
-                  {region}
+                  {label}
                 </button>
               ))}
             </div>
