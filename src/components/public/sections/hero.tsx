@@ -20,7 +20,8 @@ const QUICK_DESTINATIONS = [
   { label: "Puno", destination: "Puno" },
   { label: "Huaraz", destination: "Huaraz" },
   { label: "Tumbes", destination: "Tumbes" },
-  { label: "Lambayeque", destination: "Lambayeque" },
+  // Los tours de Lambayeque están registrados en la ciudad "Chiclayo".
+  { label: "Lambayeque", destination: "Chiclayo" },
   { label: "Trujillo", destination: "Trujillo" },
   // Los tours de Tambopata están registrados en la ciudad "Puerto Maldonado".
   { label: "Tambopata", destination: "Puerto Maldonado" },
