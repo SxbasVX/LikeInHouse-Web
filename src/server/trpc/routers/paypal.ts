@@ -5,6 +5,7 @@ import { RATE_LIMITS } from "@/server/lib/rate-limit";
 import { createAuditLog } from "@/server/lib/audit";
 import { sendPaymentConfirmationEmail } from "@/server/email/send-payment-confirmation";
 import { sanitizeName, sanitizePhone, toCountryCode } from "@/server/lib/payer";
+import { notifyReservationPaid } from "@/server/lib/reservation-crm";
 
 const paypalLimited = rateLimitedProcedure(RATE_LIMITS.paypal);
 
@@ -368,6 +369,8 @@ export const paypalRouter = router({
                     capturedAmount,
                     captureInfo.amount.currency_code || "USD"
                 );
+
+                await notifyReservationPaid(input.reservationId);
 
                 return { success: true, referenceCode: reservation.referenceCode };
             }

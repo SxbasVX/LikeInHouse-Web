@@ -38,11 +38,14 @@ export function CrmIntegrationBanner() {
         Conectado a {data.provider}
       </span>
       <span className="text-brand-darkTeal/80">
-        Cada solicitud web se guarda aquí y se envía como Lead (etiqueta Web) a tu CRM.
+        Cada solicitud web y cada reserva pagada se envían como Lead a tu CRM.
         {data.lastSentAt && ` Último envío: ${formatDateTime(data.lastSentAt)}.`}
       </span>
       {data.failed > 0 && (
         <span className="font-medium text-red-700">{data.failed} pendiente(s) de enviar: usa «Reenviar».</span>
+      )}
+      {data.salesFailed > 0 && (
+        <span className="font-medium text-red-700">{data.salesFailed} reserva(s) pagada(s) sin enviar: se reintenta automáticamente cada día.</span>
       )}
     </div>
   ) : (

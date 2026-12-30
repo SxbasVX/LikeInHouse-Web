@@ -48,15 +48,16 @@ export const quoteRequestRouter = router({
     }),
 
   integrationStatus: adminOrSales.query(async ({ ctx }) => {
-    const [failed, lastSent] = await Promise.all([
+    const [failed, lastSent, salesFailed] = await Promise.all([
       ctx.db.quoteRequest.count({ where: { crmStatus: { in: ["FAILED", "DISABLED"] } } }),
       ctx.db.quoteRequest.findFirst({
         where: { crmStatus: "SENT" },
         orderBy: { crmSyncedAt: "desc" },
         select: { crmSyncedAt: true },
       }),
+      ctx.db.reservationCrmSync.count({ where: { status: { not: "SENT" } } }).catch(() => 0),
     ]);
-    return { configured: isCrmConfigured(), provider: "hubdeviajes.com", failed, lastSentAt: lastSent?.crmSyncedAt ?? null };
+    return { configured: isCrmConfigured(), provider: "hubdeviajes.com", failed, salesFailed, lastSentAt: lastSent?.crmSyncedAt ?? null };
   }),
 
   updateStatus: adminOrSales

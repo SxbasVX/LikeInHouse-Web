@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/server/lib/db";
 import { sendWhatsAppAlert, sendWhatsAppToClient } from "@/server/lib/whatsapp";
+import { notifyReservationPaid } from "@/server/lib/reservation-crm";
 import { createAuditLog } from "@/server/lib/audit";
 
 // Vercel serverless: extend timeout for webhook processing (default 30s on Hobby)
@@ -114,6 +115,7 @@ export async function POST(req: NextRequest) {
             const captureData = await captureResponse.json();
             const capturedAmount = Number(captureData.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.value || 0);
 
+            let paidReservationId: string | null = null;
             await db.$transaction(async (tx) => {
                 // Idempotencia DENTRO de la transacción para evitar race conditions
                 const existingPayment = await tx.payment.findFirst({
@@ -174,6 +176,8 @@ export async function POST(req: NextRequest) {
                     },
                 });
 
+                paidReservationId = reservation.id;
+
                 // B10: Log webhook payment to audit
                 createAuditLog({
                     userId: "SYSTEM",
@@ -196,6 +200,8 @@ export async function POST(req: NextRequest) {
                     ).catch(console.error);
                 }
             }, { isolationLevel: "Serializable" });
+
+            if (paidReservationId) await notifyReservationPaid(paidReservationId);
         }
 
         return NextResponse.json({ received: true });

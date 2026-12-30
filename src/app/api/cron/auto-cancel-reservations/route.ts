@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/server/lib/cache";
 import { timingSafeEqual } from "crypto";
 import { db } from "@/server/lib/db";
 import { createAuditLog } from "@/server/lib/audit";
+import { retryPaidReservations } from "@/server/lib/reservation-crm";
 
 // Vercel Serverless Function config
 export const maxDuration = 60;
@@ -25,6 +26,8 @@ export async function GET(request: Request) {
         if (a.length !== b.length || !timingSafeEqual(a, b)) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
+
+        after(retryPaidReservations);
 
         const oneDayAgo = new Date();
         oneDayAgo.setDate(oneDayAgo.getDate() - 1);

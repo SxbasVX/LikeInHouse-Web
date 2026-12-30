@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { db } from "@/server/lib/db";
 import { createAuditLog } from "@/server/lib/audit";
 import { sendWhatsAppAlert, sendWhatsAppToClient } from "@/server/lib/whatsapp";
+import { notifyReservationPaid } from "@/server/lib/reservation-crm";
 import { sendPaymentConfirmationEmail } from "@/server/email/send-payment-confirmation";
 
 // Vercel serverless: extend timeout for webhook processing (default 30s on Hobby)
@@ -184,10 +185,10 @@ export async function POST(req: NextRequest) {
             : "USD";
 
         // Transacción Serializable para evitar race conditions con webhooks duplicados.
-        // `recorded` distingue "yo registré este pago" de "ya estaba": sin eso,
+        // `paidReservationId` distingue "yo registré este pago" de "ya estaba": sin eso,
         // un webhook duplicado —o el que llega tras cobrar por `createCharge`—
         // reenviaba el correo de confirmación al viajero.
-        let recorded = false;
+        let paidReservationId: string | null = null;
         await db.$transaction(async (tx) => {
             // Idempotencia DENTRO de la transacción
             const existingPayment = await tx.payment.findFirst({
@@ -228,7 +229,7 @@ export async function POST(req: NextRequest) {
                     processedAt: new Date(),
                 },
             });
-            recorded = true;
+            paidReservationId = reservation.id;
 
             sendWhatsAppAlert(
                 `🏦 *Pago Recibido vía Culqi (Tarjeta)*\nRef: ${referenceCode}\nMonto: ${verifiedCurrency} ${verifiedAmount}`
@@ -244,8 +245,9 @@ export async function POST(req: NextRequest) {
         }, { isolationLevel: "Serializable" });
 
         // Email al cliente sólo si este webhook fue quien registró el pago.
-        if (recorded) {
+        if (paidReservationId) {
             sendPaymentConfirmationEmail(referenceCode, verifiedAmount, verifiedCurrency);
+            await notifyReservationPaid(paidReservationId);
         }
 
         return NextResponse.json({ received: true });
@@ -299,7 +301,7 @@ async function handleOrderEvent(data: any): Promise<NextResponse> {
 
     const verifiedAmount = order.amount / 100;
 
-    let recorded = false;
+    let paidReservationId: string | null = null;
     await db.$transaction(async (tx) => {
         const existingPayment = await tx.payment.findFirst({
             where: { culqiChargeId: orderId },
@@ -337,7 +339,7 @@ async function handleOrderEvent(data: any): Promise<NextResponse> {
                 processedAt: new Date(),
             },
         });
-        recorded = true;
+        paidReservationId = reservation.id;
 
         sendWhatsAppAlert(
             `🏦 *Pago Recibido vía Culqi (Orden)*\nRef: ${referenceCode}\nMonto: PEN ${verifiedAmount}\nOrden: ${orderId}`
@@ -353,8 +355,9 @@ async function handleOrderEvent(data: any): Promise<NextResponse> {
     }, { isolationLevel: "Serializable" });
 
     // Email al cliente sólo si este webhook fue quien registró el pago.
-    if (recorded) {
+    if (paidReservationId) {
         sendPaymentConfirmationEmail(referenceCode, verifiedAmount, "PEN");
+        await notifyReservationPaid(paidReservationId);
     }
 
     return NextResponse.json({ received: true });

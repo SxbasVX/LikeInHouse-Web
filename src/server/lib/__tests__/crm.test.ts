@@ -24,7 +24,7 @@ describe("sendCrmLead", () => {
   it("envía la llave en X-Api-Key y omite campos vacíos", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
 
-    const result = await sendCrmLead({ nombre: "Ana", telefono: "+51 999 888 777", correo: "", adultos: 2 });
+    const result = await sendCrmLead({ nombre: "Ana", telefono: "+51 999 888 777", email: "", adultos: 2 });
 
     expect(result).toEqual({ ok: true });
     const [url, init] = fetchMock.mock.calls[0];

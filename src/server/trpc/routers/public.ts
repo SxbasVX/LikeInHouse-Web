@@ -158,7 +158,7 @@ export const publicRouter = router({
         destinations: z.array(z.string().max(60)).max(15).default([]),
         travelWindow: z.enum(["this_month", "1_3_months", "3_6_months", "undecided", "exact"]).optional(),
         name: z.string().trim().min(2, "Nombre requerido").max(100),
-        phone: z.string().trim().regex(/^\+?[\d\s\-().]{6,20}$/, "Teléfono inválido").optional().or(z.literal("")),
+        phone: z.string("Déjanos tu WhatsApp para contactarte").trim().regex(/^\+?[\d\s\-().]{6,20}$/, "Teléfono inválido"),
         email: z.string().trim().email("Email inválido").optional().or(z.literal("")),
         departureDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
         returnDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
@@ -168,10 +168,6 @@ export const publicRouter = router({
         message: z.string().trim().max(2000).optional(),
         locale: z.enum(["es", "en"]).default("es"),
       })
-        .refine((v) => Boolean(v.phone || v.email), {
-          message: "Déjanos un WhatsApp o un correo para contactarte",
-          path: ["phone"],
-        })
         .refine((v) => !v.departureDate || !v.returnDate || v.returnDate >= v.departureDate, {
           message: "La fecha de retorno debe ser posterior a la de salida",
           path: ["returnDate"],
@@ -190,7 +186,7 @@ export const publicRouter = router({
         : [...new Set(input.destinations.map((d) => sanitizePlainText(d)).filter(Boolean))];
       const name = sanitizePlainText(input.name);
       const email = input.email ? input.email.toLowerCase() : null;
-      const phone = input.phone || null;
+      const phone = input.phone;
 
       // Primero se guarda en la base propia: aunque el CRM falle, la solicitud no se pierde
       const clientId = await linkQuoteRequestClient(ctx.db, { name, email, phone, locale: input.locale });

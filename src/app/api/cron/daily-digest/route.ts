@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { db } from "@/server/lib/db";
 import { sendWhatsAppAlert } from "@/server/lib/whatsapp";
 import { createAuditLog } from "@/server/lib/audit";
+import { retryPaidReservations } from "@/server/lib/reservation-crm";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -75,6 +76,8 @@ export async function GET(request: Request) {
     if (a.length !== b.length || !timingSafeEqual(a, b)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    after(retryPaidReservations);
 
     const todayLima = nowInLima();
     const rangeStart = startOfDayLima(todayLima);

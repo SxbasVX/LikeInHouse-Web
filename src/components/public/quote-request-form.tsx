@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, CheckCircle2, ChevronDown, Mail, MessageCircle, Minus, Plus } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, MessageCircle, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -107,36 +107,6 @@ function Section({ step, title, hint, children }: { step: number; title: string;
   );
 }
 
-function ContactOption({
-  selected,
-  onClick,
-  icon,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onClick}
-      className={cn(
-        "flex flex-1 items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal",
-        selected
-          ? "border-brand-teal bg-brand-teal/10 text-brand-darkTeal"
-          : "border-gray-200 text-gray-500 hover:border-gray-300"
-      )}
-    >
-      {icon}
-      {children}
-    </button>
-  );
-}
-
 export function QuoteRequestForm({ tour, defaultDate }: QuoteRequestFormProps) {
   const t = useTranslations("quote");
   const locale = useLocale();
@@ -153,7 +123,6 @@ export function QuoteRequestForm({ tour, defaultDate }: QuoteRequestFormProps) {
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
-  const [contactVia, setContactVia] = useState<"whatsapp" | "email">("whatsapp");
   // Código de país del WhatsApp; "Other" = el viajero escribe el número completo con su prefijo
   const [phoneCountry, setPhoneCountry] = useState("Peru");
   const dial = COUNTRIES.find((c) => c.value === phoneCountry)?.dial ?? "";
@@ -182,8 +151,8 @@ export function QuoteRequestForm({ tour, defaultDate }: QuoteRequestFormProps) {
         : [destination],
       travelWindow,
       name: text("name"),
-      phone: contactVia === "whatsapp" ? (dial ? `${dial} ${text("contact")}` : text("contact")) : "",
-      email: contactVia === "email" ? text("contact") : "",
+      phone: dial ? `${dial} ${text("phone")}` : text("phone"),
+      email: text("email"),
       departureDate: exact ? departureDate : "",
       returnDate: exact ? returnDate : "",
       adults,
@@ -285,73 +254,55 @@ export function QuoteRequestForm({ tour, defaultDate }: QuoteRequestFormProps) {
       </Section>
 
       <Section step={tour ? 3 : 4} title={t("contact")}>
-        <div className="flex gap-3" role="radiogroup" aria-label={t("contact")}>
-          <ContactOption
-            selected={contactVia === "whatsapp"}
-            onClick={() => setContactVia("whatsapp")}
-            icon={<MessageCircle className="h-4 w-4" />}
-          >
-            {t("via_whatsapp")}
-          </ContactOption>
-          <ContactOption
-            selected={contactVia === "email"}
-            onClick={() => setContactVia("email")}
-            icon={<Mail className="h-4 w-4" />}
-          >
-            {t("via_email")}
-          </ContactOption>
-        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="quote-name" className="text-xs text-gray-500">{t("name")}</Label>
             <Input id="quote-name" name="name" required minLength={2} maxLength={100} autoComplete="given-name" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="quote-contact" className="text-xs text-gray-500">
-              {contactVia === "whatsapp" ? t("phone") : t("email")}
-            </Label>
-            {contactVia === "whatsapp" ? (
-              <div className="flex gap-2">
-                {/* El select nativo va invisible encima: en el celular abre la lista del sistema */}
-                <div className="relative shrink-0">
-                  <div
-                    aria-hidden="true"
-                    className="flex h-10 items-center gap-1 rounded-md border border-input bg-background px-3 text-sm font-medium text-gray-700"
-                  >
-                    {dial || "+"}
-                    <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
-                  </div>
-                  <select
-                    aria-label={t("country_code")}
-                    value={phoneCountry}
-                    onChange={(e) => setPhoneCountry(e.target.value)}
-                    className="absolute inset-0 cursor-pointer opacity-0"
-                  >
-                    {COUNTRIES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {locale === "en" ? c.labelEn : c.labelEs}
-                        {c.dial ? ` (${c.dial})` : ""}
-                      </option>
-                    ))}
-                  </select>
+            <Label htmlFor="quote-phone" className="text-xs text-gray-500">{t("phone")}</Label>
+            <div className="flex gap-2">
+              {/* El select nativo va invisible encima: en el celular abre la lista del sistema */}
+              <div className="relative shrink-0">
+                <div
+                  aria-hidden="true"
+                  className="flex h-10 items-center gap-1 rounded-md border border-input bg-background px-3 text-sm font-medium text-gray-700"
+                >
+                  {dial || "+"}
+                  <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
                 </div>
-                <Input
-                  key={dial ? "phone-local" : "phone-full"}
-                  id="quote-contact"
-                  name="contact"
-                  type="tel"
-                  required
-                  pattern={dial ? String.raw`[0-9\s\-\(\)\.]{6,15}` : String.raw`\+?[0-9\s\-\(\)\.]{6,20}`}
-                  title={t("phone_invalid")}
-                  autoComplete={dial ? "tel-national" : "tel"}
-                  inputMode="tel"
-                  placeholder={dial ? "987 654 321" : "+00 123 456 789"}
-                  className="placeholder:text-gray-400"
-                />
+                <select
+                  aria-label={t("country_code")}
+                  value={phoneCountry}
+                  onChange={(e) => setPhoneCountry(e.target.value)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                >
+                  {COUNTRIES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {locale === "en" ? c.labelEn : c.labelEs}
+                      {c.dial ? ` (${c.dial})` : ""}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ) : (
-              <Input key="email" id="quote-contact" name="contact" type="email" required autoComplete="email" />
-            )}
+              <Input
+                key={dial ? "phone-local" : "phone-full"}
+                id="quote-phone"
+                name="phone"
+                type="tel"
+                required
+                pattern={dial ? String.raw`[0-9\s\-\(\)\.]{6,15}` : String.raw`\+?[0-9\s\-\(\)\.]{6,20}`}
+                title={t("phone_invalid")}
+                autoComplete={dial ? "tel-national" : "tel"}
+                inputMode="tel"
+                placeholder={dial ? "987 654 321" : "+00 123 456 789"}
+                className="placeholder:text-gray-400"
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="quote-email" className="text-xs text-gray-500">{t("email")}</Label>
+            <Input id="quote-email" name="email" type="email" maxLength={200} autoComplete="email" />
           </div>
         </div>
       </Section>

@@ -1,19 +1,19 @@
 import "server-only";
 
 /**
- * Envía solicitudes de cotización de la web como Lead al CRM.
+ * Envía solicitudes de cotización y reservas pagadas de la web como Lead al CRM.
  *
  * El CRM recibe un POST en `api_publica.php?action=lead_create` con la llave en
  * el header `X-Api-Key`. Sólo `nombre` es obligatorio; cualquier campo que el CRM
  * no reconozca se agrega a las Observaciones del lead.
  *
- * Nunca lanza: la solicitud ya quedó guardada en la base de datos, así que un
- * CRM caído no puede hacer fallar el formulario del cliente.
+ * Nunca lanza: los datos ya quedaron guardados en la base, así que un CRM caído
+ * no puede hacer fallar el formulario ni el pago del cliente.
  */
 export interface CrmLead {
   nombre: string;
   telefono?: string;
-  correo?: string;
+  email?: string;
   destino?: string;
   ciudad_origen?: string;
   fecha_salida?: string; // YYYY-MM-DD
@@ -28,6 +28,14 @@ export interface CrmLead {
 }
 
 const TIMEOUT_MS = 8_000;
+
+/** Teléfono como lo espera el CRM: sólo dígitos con código de país (51999999999). */
+export function crmPhone(phone: string | null | undefined): string | undefined {
+  const digits = (phone ?? "").replace(/\D/g, "").replace(/^00/, "");
+  // Celular peruano escrito sin código de país
+  if (/^9\d{8}$/.test(digits) && !phone?.trim().startsWith("+")) return `51${digits}`;
+  return digits || undefined;
+}
 
 export function isCrmConfigured() {
   return Boolean(process.env.CRM_LEADS_URL && process.env.CRM_API_KEY);

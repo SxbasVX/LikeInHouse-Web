@@ -5,6 +5,7 @@ import { sanitizeName, sanitizePhone, toCountryCode } from "@/server/lib/payer";
 import { PAYMENT_CURRENCY } from "@/lib/currency";
 import { sendPaymentConfirmationEmail } from "@/server/email/send-payment-confirmation";
 import { sendWhatsAppAlert, sendWhatsAppToClient } from "@/server/lib/whatsapp";
+import { notifyReservationPaid } from "@/server/lib/reservation-crm";
 
 /**
  * Cobros con Culqi.
@@ -262,6 +263,7 @@ export const culqiChargeRouter = router({
       // se envía al crearla, sin confirmación ninguna. Aquí sabemos de
       // primera mano que el cargo se hizo, así que no dependemos de nadie.
       sendPaymentConfirmationEmail(reservation.referenceCode, amountDecimal, PAYMENT_CURRENCY);
+      await notifyReservationPaid(reservationId);
 
       sendWhatsAppAlert(
         `🏦 *Pago Recibido vía Culqi (Tarjeta)*\nRef: ${reservation.referenceCode}\nMonto: ${PAYMENT_CURRENCY} ${amountDecimal}`

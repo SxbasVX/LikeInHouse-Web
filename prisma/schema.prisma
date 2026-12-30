@@ -469,6 +469,7 @@ model Reservation {
   updatedAt DateTime @updatedAt
 
   payments Payment[]
+  crmSync  ReservationCrmSync?
 
   @@index([status])
   @@index([clientId])
@@ -481,6 +482,24 @@ model Reservation {
   @@index([assignedUserId])
   @@index([quotationId])
   @@index([paymentLinkId])
+}
+
+// Aviso de reserva pagada a Hub de Viajes: una fila por reserva, para enviarla
+// una sola vez y reintentar si falla.
+model ReservationCrmSync {
+  reservationId String      @id
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  status      CrmSyncStatus @default(PENDING)
+  error       String?
+  attempts    Int           @default(0)
+  lockedUntil DateTime?
+  syncedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
 }
 
 // ============================================================

@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma, PrismaClient, QuoteRequest } from "@prisma/client";
-import { sendCrmLead, type CrmLead } from "./crm";
+import { crmPhone, sendCrmLead, type CrmLead } from "./crm";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -18,8 +18,8 @@ export function buildCrmLead(qr: QuoteRequest): CrmLead {
   const when = qr.travelWindow && qr.travelWindow !== "exact" ? TRAVEL_WINDOW_LABELS[qr.travelWindow] : undefined;
   return {
     nombre: qr.name,
-    telefono: qr.phone ?? undefined,
-    correo: qr.email ?? undefined,
+    telefono: crmPhone(qr.phone),
+    email: qr.email ?? undefined,
     destino: qr.destination ?? undefined,
     fecha_salida: toIsoDate(qr.departureDate),
     fecha_retorno: toIsoDate(qr.returnDate),

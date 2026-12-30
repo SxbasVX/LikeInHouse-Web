@@ -7,6 +7,7 @@ import { RATE_LIMITS } from "@/server/lib/rate-limit";
 import { createAuditLog } from "@/server/lib/audit";
 import { sendWhatsAppAlert, sendWhatsAppToClient, sendBookingNotification } from "@/server/lib/whatsapp";
 import { serializeDecimals } from "@/server/lib/serialize";
+import { notifyReservationPaid } from "@/server/lib/reservation-crm";
 import { generateUniqueReservationRef } from "@/server/lib/references";
 import { calculateTotalWithDiscount } from "@/lib/pricing";
 import { sendBookingEmail } from "@/server/email/send-booking";
@@ -681,6 +682,8 @@ export const reservationRouter = router({
         entityId: input.id,
         changes: { from: reservation.status, to: input.status, referenceCode: reservation.referenceCode },
       });
+
+      if (input.status === "PAID") await notifyReservationPaid(input.id);
 
       if (input.status === "CANCELLED") {
         sendWhatsAppAlert(
