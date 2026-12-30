@@ -55,9 +55,9 @@ export function CatalogInbox({ status }: { status: CatalogAccessStatus }) {
     // Each refresh also lets the server collect finished Claude batches, which it checks every 30 s.
     refetchInterval: (query) => {
       const jobs = query.state.data;
-      if (jobs?.some((job) => job.status === "UPLOADED" || (job.status === "PROCESSING" && !job.batchStage))) return 3000;
+      if (jobs?.some((job) => job.status === "UPLOADED" || (job.status === "PROCESSING" && !job.batchStage))) return 10_000;
       // Bounded: a tour that can't be updated must not keep the page polling forever.
-      if (jobs?.some(isOutdated) && updatePolls.current++ < MAX_UPDATE_POLLS) return 5000;
+      if (jobs?.some(isOutdated) && updatePolls.current++ < MAX_UPDATE_POLLS) return 10_000;
       return jobs?.some((job) => job.status === "PROCESSING") ? 15_000 : false;
     },
   });

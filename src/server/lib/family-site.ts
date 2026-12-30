@@ -1,8 +1,7 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { getCachedSettings } from "./cache";
-import { db } from "./db";
+import { getCachedSettings, getCachedTourIndex } from "./cache";
 import {
   FAMILY_PREVIEW_COOKIE,
   getFamilyBaseUrl,
@@ -35,10 +34,11 @@ export interface FamilySiteAccess {
  * (enlaces viejos, Google); si sigue en borrador, no hay a dónde llevar al público.
  */
 export async function familyTourUrl(slug: string, locale: string): Promise<string | null> {
-  const [setting, tour] = await Promise.all([
+  const [setting, index] = await Promise.all([
     getFamilySiteSetting(),
-    db.tour.findFirst({ where: { slug, status: "PUBLISHED", isActive: true, isFamily: true }, select: { slug: true } }),
+    getCachedTourIndex(),
   ]);
+  const tour = index.find((t) => t.slug === slug && t.isFamily);
   if (!tour || !setting.published) return null;
   return `${getFamilyBaseUrl()}/${locale}/tours/${encodeURIComponent(tour.slug)}`;
 }

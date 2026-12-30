@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { db } from "@/server/lib/db";
+import { getCachedDocument } from "@/server/lib/cache";
 import { DocViewer } from "@/components/public/doc-viewer";
 
 interface Props {
@@ -9,10 +9,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const doc = await db.document.findUnique({
-    where: { slug, isPublished: true },
-    select: { titleEs: true, titleEn: true },
-  });
+  const doc = await getCachedDocument(slug);
   if (!doc) return { title: "Documento no encontrado | Like In House" };
 
   const title = locale === "es" ? doc.titleEs : doc.titleEn;
@@ -24,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function DocPage({ params }: Props) {
   const { locale, slug } = await params;
-  const doc = await db.document.findUnique({ where: { slug, isPublished: true } });
+  const doc = await getCachedDocument(slug);
   if (!doc) notFound();
 
   return <DocViewer doc={doc} locale={locale} />;

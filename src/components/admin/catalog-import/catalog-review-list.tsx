@@ -32,7 +32,7 @@ const normalize = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, 
 export function CatalogReviewList({ status }: { status: CatalogAccessStatus }) {
   const { toast } = useToast();
   const overview = trpc.catalogReview.overview.useQuery(undefined, {
-    retry: false, refetchInterval: (query) => (query.state.data?.run?.status === "PROCESSING" ? 15_000 : false),
+    retry: false, refetchInterval: (query) => (query.state.data?.run?.status === "PROCESSING" ? 30_000 : false),
   });
   const start = trpc.catalogReview.start.useMutation({
     onSuccess: async ({ tours }) => { setConfirm(false); await overview.refetch(); toast({ title: `Claude está revisando ${tours} tours`, description: "Suele tardar entre 15 minutos y 1 hora. Puedes cerrar esta página." }); },

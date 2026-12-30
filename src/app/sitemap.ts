@@ -1,4 +1,4 @@
-import { db } from "@/server/lib/db";
+import { getCachedBlogIndex, getCachedTourIndex } from "@/server/lib/cache";
 import { getBaseUrl } from "@/lib/seo";
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
@@ -36,10 +36,7 @@ async function familySitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getFamilyBaseUrl();
   let tours: { slug: string; updatedAt: Date }[] = [];
   try {
-    tours = await db.tour.findMany({
-      where: { status: "PUBLISHED", isActive: true, isFamily: true },
-      select: { slug: true, updatedAt: true },
-    });
+    tours = (await getCachedTourIndex()).filter((t) => t.isFamily);
   } catch {
     // Sin base disponible: se publica sólo lo estático.
   }
@@ -66,17 +63,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let publishedTours: { slug: string; updatedAt: Date }[] = [];
   let publishedPosts: { slug: string; updatedAt: Date }[] = [];
   try {
-    [publishedTours, publishedPosts] = await Promise.all([
-      db.tour.findMany({
-        // Los tours "Familia" van en el sitemap de la web familiar.
-        where: { status: "PUBLISHED", isActive: true, isFamily: false },
-        select: { slug: true, updatedAt: true },
-      }),
-      db.blogPost.findMany({
-        where: { isPublished: true },
-        select: { slug: true, updatedAt: true },
-      }),
-    ]);
+    const [tours, posts] = await Promise.all([getCachedTourIndex(), getCachedBlogIndex()]);
+    // Los tours "Familia" van en el sitemap de la web familiar.
+    publishedTours = tours.filter((t) => !t.isFamily);
+    publishedPosts = posts;
   } catch {
     // Tables may not exist yet during initial deployment
   }

@@ -186,13 +186,15 @@ export const contentRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Post no encontrado" });
       }
 
-      return ctx.db.blogPost.update({
+      const result = await ctx.db.blogPost.update({
         where: { id: input.id },
         data: {
           isPublished: !post.isPublished,
           publishedAt: !post.isPublished ? new Date() : null,
         },
       });
+      revalidateTag(CACHE_TAGS.blog);
+      return result;
     }),
 
   blogCreate: adminOrMarketing
@@ -573,7 +575,7 @@ export const contentRouter = router({
       sortOrder: z.number().default(0),
     }))
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.banner.create({
+      const result = await ctx.db.banner.create({
         data: {
           ...input,
           linkUrl: input.linkUrl || null,
@@ -581,6 +583,8 @@ export const contentRouter = router({
           endsAt: input.endsAt ? new Date(input.endsAt) : null,
         },
       });
+      revalidateTag(CACHE_TAGS.promos);
+      return result;
     }),
 
   bannerUpdate: adminOrMarketing
@@ -601,7 +605,7 @@ export const contentRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const { id, ...data } = input;
-      return ctx.db.banner.update({
+      const result = await ctx.db.banner.update({
         where: { id },
         data: {
           ...data,
@@ -610,12 +614,16 @@ export const contentRouter = router({
           endsAt: data.endsAt ? new Date(data.endsAt) : data.endsAt === null ? null : undefined,
         },
       });
+      revalidateTag(CACHE_TAGS.promos);
+      return result;
     }),
 
   bannerDelete: adminOrMarketing
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.banner.delete({ where: { id: input.id } });
+      const result = await ctx.db.banner.delete({ where: { id: input.id } });
+      revalidateTag(CACHE_TAGS.promos);
+      return result;
     }),
 
   // ===== DESCUENTO GLOBAL =====
@@ -639,21 +647,26 @@ export const contentRouter = router({
     .mutation(async ({ ctx, input }) => {
       // Desactiva todos, activa solo el seleccionado
       await ctx.db.globalDiscount.updateMany({ data: { isActive: false } });
-      return ctx.db.globalDiscount.update({
+      const result = await ctx.db.globalDiscount.update({
         where: { id: input.id },
         data: { isActive: true },
       });
+      revalidateTag(CACHE_TAGS.promos);
+      return result;
     }),
 
   globalDiscountDeactivate: adminOrMarketing
     .mutation(async ({ ctx }) => {
       await ctx.db.globalDiscount.updateMany({ data: { isActive: false } });
+      revalidateTag(CACHE_TAGS.promos);
       return { success: true };
     }),
 
   globalDiscountDelete: adminOrMarketing
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      return ctx.db.globalDiscount.delete({ where: { id: input.id } });
+      const result = await ctx.db.globalDiscount.delete({ where: { id: input.id } });
+      revalidateTag(CACHE_TAGS.promos);
+      return result;
     }),
 });

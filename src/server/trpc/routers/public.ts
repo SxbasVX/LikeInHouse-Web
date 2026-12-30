@@ -15,8 +15,14 @@ import {
   getCachedNavigation,
   getCachedTestimonials,
   getCachedSettings,
+  getCachedPublicTours,
+  getCachedTourBySlug,
+  getCachedActiveBanners,
+  getCachedActiveGlobalDiscount,
+  getCachedBlogPosts,
+  getCachedBlogPost,
 } from "@/server/lib/cache";
-import { serializeDecimals } from "@/server/lib/serialize";
+import { findPublicTours, publicToursInput } from "@/server/lib/public-tours";
 import { FAMILY_PREVIEW_TOKEN_KEY, isFamilyFaq } from "@/lib/family-site";
 import { getExchangeRates } from "@/server/lib/exchange";
 import { linkQuoteRequestClient, syncQuoteRequestToCrm } from "@/server/lib/quote-requests";
@@ -24,96 +30,11 @@ import { linkQuoteRequestClient, syncQuoteRequestToCrm } from "@/server/lib/quot
 export const publicRouter = router({
   // Tours publicados con paginación y filtros
   tours: publicProcedure
-    .input(
-      z.object({
-        page: z.number().int().positive().default(1),
-        limit: z.number().int().positive().max(24).default(9),
-        search: z.string().max(100).optional(),
-        destination: z.string().optional(),
-        category: z.string().optional(),
-        difficulty: z.enum(["EASY", "MODERATE", "CHALLENGING"]).optional(),
-        minPrice: z.number().optional(),
-        maxPrice: z.number().optional(),
-        sort: z.enum(["price_asc", "price_desc", "newest", "popular"]).default("newest"),
-        // Web familiar: sólo tours marcados como "Familia".
-        family: z.boolean().optional(),
-        // Web familiar, "¿Quiénes viajan?": edad del menor del grupo y si viajan adultos mayores.
-        youngestAge: z.number().int().min(0).max(17).optional(),
-        seniors: z.boolean().optional(),
-      })
-    )
-    .query(async ({ ctx, input }) => {
-      const { page, limit, search, destination, category, difficulty, sort } = input;
-      const skip = (page - 1) * limit;
-
-      // Los tours "Familia" sólo se ven en la web familiar; la web general muestra el resto.
-      const where: any = { status: "PUBLISHED", isActive: true, isFamily: !!input.family };
-      // Sirve si no pide edad mínima o si el menor del grupo la cumple.
-      if (input.youngestAge !== undefined) {
-        where.AND = [...(where.AND ?? []), { OR: [{ minAge: null }, { minAge: { lte: input.youngestAge } }] }];
-      }
-      // Con abuelos: sólo tours de dificultad fácil.
-      if (input.seniors) where.difficulty = "EASY";
-
-      if (search) {
-        const term = search.trim();
-        where.OR = [
-          { nameEs: { contains: term, mode: "insensitive" } },
-          { nameEn: { contains: term, mode: "insensitive" } },
-          { shortDescEs: { contains: term, mode: "insensitive" } },
-          { shortDescEn: { contains: term, mode: "insensitive" } },
-          { destination: { contains: term, mode: "insensitive" } },
-          { category: { contains: term, mode: "insensitive" } },
-        ];
-      }
-
-      if (destination) where.destination = { contains: destination, mode: "insensitive" };
-      if (category) where.category = { contains: category, mode: "insensitive" };
-      if (difficulty) where.difficulty = difficulty;
-      if (input.minPrice !== undefined || input.maxPrice !== undefined) {
-        where.pricing = { basePriceUsdAdult: {} };
-        if (input.minPrice !== undefined) where.pricing.basePriceUsdAdult.gte = input.minPrice;
-        if (input.maxPrice !== undefined) where.pricing.basePriceUsdAdult.lte = input.maxPrice;
-      }
-
-      let orderBy: any = { createdAt: "desc" };
-      if (sort === "popular") orderBy = { isFeatured: "desc" };
-
-      const [tours, total] = await Promise.all([
-        ctx.db.tour.findMany({
-          where,
-          skip,
-          take: limit,
-          orderBy,
-          include: {
-            images: { where: { isPrimary: true }, take: 1 },
-            pricing: {
-              select: {
-                basePriceUsdAdult: true,
-                promoDiscountPercent: true,
-                promoStartDate: true,
-                promoEndDate: true,
-                promoLabelEs: true,
-                promoLabelEn: true,
-                tiers: {
-                  where: { isDefault: true },
-                  take: 1,
-                  select: { priceUsd: true, isDefault: true, labelEs: true, labelEn: true },
-                },
-              },
-            },
-            _count: { select: { departures: true } },
-          },
-        }),
-        ctx.db.tour.count({ where }),
-      ]);
-
-      return {
-        tours: tours.map((t) => ({ ...t, pricing: serializeDecimals(t.pricing) })),
-        total,
-        pages: Math.ceil(total / limit),
-        page,
-      };
+    .input(publicToursInput)
+    .query(async ({ input }) => {
+      // Búsquedas por texto y por precio: casi nunca se repiten, no vale la pena guardarlas en caché.
+      const { search, minPrice, maxPrice } = input;
+      return search || minPrice !== undefined || maxPrice !== undefined ? findPublicTours(input) : getCachedPublicTours(input);
     }),
 
   // Tours destacados (para homepage)
@@ -129,34 +50,7 @@ export const publicRouter = router({
   // Tour por slug
   tourBySlug: publicProcedure
     .input(z.object({ slug: z.string(), family: z.boolean().optional() }))
-    .query(async ({ ctx, input }) => {
-      const tour = await ctx.db.tour.findUnique({
-        where: {
-          slug: input.slug,
-          status: "PUBLISHED",
-          isActive: true,
-          // Un tour "Familia" sólo existe en la web familiar (la general lo redirige allí).
-          isFamily: !!input.family,
-        },
-        include: {
-          images: { orderBy: { sortOrder: "asc" }, take: 12 },
-          itinerary: { orderBy: { dayNumber: "asc" } },
-          pricing: {
-            include: { tiers: { orderBy: { sortOrder: "asc" } } },
-          },
-          includes: { orderBy: { sortOrder: "asc" } },
-          conditions: { where: { isActive: true }, orderBy: { sortOrder: "asc" } },
-          departures: {
-            where: { status: "AVAILABLE", departureDate: { gte: new Date() } },
-            orderBy: { departureDate: "asc" },
-            take: 12,
-          },
-          seasons: true,
-        },
-      });
-      if (!tour) return null;
-      return { ...tour, pricing: serializeDecimals(tour.pricing) };
-    }),
+    .query(async ({ input }) => getCachedTourBySlug(input.slug, !!input.family)),
 
   // Testimonios aprobados
   testimonials: publicProcedure.query(async () => {
@@ -185,34 +79,13 @@ export const publicRouter = router({
 
   // Blog posts publicados
   blogPosts: publicProcedure
-    .input(z.object({ page: z.number().default(1), limit: z.number().default(6) }))
-    .query(async ({ ctx, input }) => {
-      const { page, limit } = input;
-      const [posts, total] = await Promise.all([
-        ctx.db.blogPost.findMany({
-          where: { isPublished: true },
-          orderBy: { publishedAt: "desc" },
-          skip: (page - 1) * limit,
-          take: limit,
-          select: {
-            id: true, slug: true, titleEs: true, titleEn: true,
-            excerptEs: true, excerptEn: true, coverImageUrl: true,
-            category: true, publishedAt: true,
-          },
-        }),
-        ctx.db.blogPost.count({ where: { isPublished: true } }),
-      ]);
-      return { posts, total, pages: Math.ceil(total / limit) };
-    }),
+    .input(z.object({ page: z.number().int().positive().default(1), limit: z.number().int().positive().max(24).default(6) }))
+    .query(async ({ input }) => getCachedBlogPosts(input.page, input.limit)),
 
   // Blog post individual
   blogPostBySlug: publicProcedure
     .input(z.object({ slug: z.string() }))
-    .query(async ({ ctx, input }) => {
-      return ctx.db.blogPost.findUnique({
-        where: { slug: input.slug, isPublished: true },
-      });
-    }),
+    .query(async ({ input }) => getCachedBlogPost(input.slug)),
 
   // Settings públicos
   settings: publicProcedure.query(async () => {
@@ -241,32 +114,10 @@ export const publicRouter = router({
   }),
 
   // Banners promocionales activos (para home page)
-  activeBanners: publicProcedure.query(async ({ ctx }) => {
-    const now = new Date();
-    return ctx.db.banner.findMany({
-      where: {
-        isActive: true,
-        OR: [
-          { startsAt: null },
-          { startsAt: { lte: now } },
-        ],
-        AND: [
-          {
-            OR: [
-              { endsAt: null },
-              { endsAt: { gte: now } },
-            ],
-          },
-        ],
-      },
-      orderBy: { sortOrder: "asc" },
-    });
-  }),
+  activeBanners: publicProcedure.query(async () => getCachedActiveBanners()),
 
   // Descuento global activo (Black Friday, etc.)
-  activeGlobalDiscount: publicProcedure.query(async ({ ctx }) => {
-    return ctx.db.globalDiscount.findFirst({ where: { isActive: true } });
-  }),
+  activeGlobalDiscount: publicProcedure.query(async () => getCachedActiveGlobalDiscount()),
   // Tipos de cambio USD→X para la MONEDA DE VISUALIZACIÓN.
   // El cobro es siempre en USD: estas tasas no intervienen en ningún importe
   // que se envíe a una pasarela. PEN viene de SUNAT (tipo venta).

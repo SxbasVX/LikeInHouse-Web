@@ -64,6 +64,8 @@ export async function advanceCatalogBatches(): Promise<void> {
   const due = await db.catalogImport.findMany({
     where: { status: "PROCESSING", batchId: { not: null }, OR: [{ batchCheckedAt: null }, { batchCheckedAt: { lt: new Date(Date.now() - BATCH_CHECK_INTERVAL_MS) } }] },
     orderBy: { batchCheckedAt: { sort: "asc", nulls: "first" } }, take: 3,
+    // Without extractionJson: it is large and this runs on every poll. It is loaded once the batch is done.
+    select: { id: true, batchId: true, batchStage: true, batchCheckedAt: true, batchFailures: true, startedAt: true },
   });
   for (const job of due) {
     if (Date.now() > deadline) break;
@@ -82,7 +84,8 @@ export async function advanceCatalogBatches(): Promise<void> {
         }
         continue;
       }
-      const finished = job.batchStage === "enrichment" ? await advanceEnrichment(job, deadline) : await advanceExtraction(job, deadline);
+      const full = await db.catalogImport.findUniqueOrThrow({ where: { id: job.id } });
+      const finished = full.batchStage === "enrichment" ? await advanceEnrichment(full, deadline) : await advanceExtraction(full, deadline);
       if (!finished) await db.catalogImport.update({ where: { id: job.id }, data: { batchCheckedAt: null } });
     } catch (error) {
       // Network or database trouble is retried on later polls; a missing batch or repeated failure ends the job.

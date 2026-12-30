@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { CACHE_TAGS } from "@/server/lib/cache";
 import { timingSafeEqual } from "crypto";
 import { db } from "@/server/lib/db";
 import { createAuditLog } from "@/server/lib/audit";
@@ -79,6 +81,8 @@ export async function GET(request: Request) {
                 }
             }
         });
+
+        if (expiredFull.some((r) => r.departureId)) revalidateTag(CACHE_TAGS.departures);
 
         // B9: Expire overdue PaymentLinks
         const now = new Date();

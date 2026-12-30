@@ -1,5 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { revalidateTag } from "next/cache";
+import { CACHE_TAGS } from "@/server/lib/cache";
 import { router, protectedProcedure, roleProtectedProcedure, rateLimitedProcedure } from "../trpc";
 import { RATE_LIMITS } from "@/server/lib/rate-limit";
 import { createAuditLog } from "@/server/lib/audit";
@@ -370,6 +372,7 @@ export const reservationRouter = router({
 
         return reservation;
       }, { isolationLevel: "Serializable" });
+      if (input.departureId) revalidateTag(CACHE_TAGS.departures);
 
       // Enviar alerta al admin por la creación manual / por ventas
       sendBookingNotification({
@@ -557,6 +560,7 @@ export const reservationRouter = router({
 
         return newReservation;
       }, { isolationLevel: "Serializable" });
+      if (input.departureId) revalidateTag(CACHE_TAGS.departures);
 
       // Enviar alerta por WhatsApp en segundo plano (Fire and forget)
       sendBookingNotification({
@@ -661,6 +665,7 @@ export const reservationRouter = router({
             data: { status: input.status },
           });
         });
+        revalidateTag(CACHE_TAGS.departures);
       } else {
         updated = await ctx.db.reservation.update({
           where: { id: input.id },
@@ -716,6 +721,7 @@ export const reservationRouter = router({
         }
         await tx.reservation.delete({ where: { id: input.id } });
       });
+      if (reservation.departureId) revalidateTag(CACHE_TAGS.departures);
 
       // Audit deletion
       const userId = ctx.user.id;

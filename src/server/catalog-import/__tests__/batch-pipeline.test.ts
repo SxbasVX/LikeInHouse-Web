@@ -35,6 +35,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.catalogImport.updateMany.mockResolvedValue({ count: 1 });
   db.catalogImport.update.mockImplementation(async ({ data }) => job({ ...data }));
+  // Finished batches reload the full record: return the one the test listed.
+  db.catalogImport.findUniqueOrThrow.mockImplementation(async ({ where }) => (await db.catalogImport.findMany()).find((j: { id: string }) => j.id === where.id));
   service.persistExtractedCandidates.mockResolvedValue(true);
   claude.isClaudeBatchDone.mockResolvedValue(true);
   claude.isPermanentBatchError.mockReturnValue(false);

@@ -39,6 +39,13 @@ const OPEN_FOR_REVIEW: CatalogImportTourStatus[] = ["NEEDS_REVIEW", "READY", "DU
 const rootField = (field: string) => field.split(".")[0];
 
 // Creates the draft tour for a READY candidate. Shared by the single "Crear tour" and the bulk "Crear listos".
+/** What the documents list needs from a candidate. */
+interface CandidateListData {
+  nameEs: string | null; nameEn: string | null; destination: string | null;
+  durationDays: number | null; durationHours: number | null;
+  informational: boolean | null; rulesVersion: number | null; family: { isFamily: boolean | null };
+}
+
 async function createDraftInTx(tx: Prisma.TransactionClient, record: { id: string; importId: string; status: string; createdTourId: string | null; existingTourId: string | null; reviewDraftAt: Date | null; tourDataJson: unknown }, opts: { markFamily?: boolean } = {}) {
   if (record.createdTourId) return { id: record.createdTourId, status: "DRAFT" as const, importId: record.importId };
   if (record.reviewDraftAt) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Tienes cambios sin aprobar. Apruébalos o descártalos antes de crear el tour." });
@@ -92,12 +99,12 @@ export const catalogImportRouter = router({
       where: { status: "PROCESSING", batchId: null, startedAt: { lt: new Date(Date.now() - 6 * 60_000) } },
       data: { status: "PARTIAL", lastError: "Trabajo interrumpido. Reanudar conserva los candidatos ya procesados." },
     });
-    const jobs = await ctx.db.catalogImport.findMany({ orderBy: { createdAt: "desc" }, take: input.limit,
+    const records = await ctx.db.catalogImport.findMany({ orderBy: { createdAt: "desc" }, take: input.limit,
       select: { id: true, filename: true, createdById: true, status: true, totalTours: true, readyCount: true, reviewCount: true,
         duplicateCount: true, blockedCount: true, createdCount: true, createdAt: true, startedAt: true,
         attempts: true, lastError: true, completedAt: true, batchStage: true,
         tours: { orderBy: [{ sourceIndex: "asc" }, { createdAt: "asc" }],
-          select: { id: true, status: true, sourceDocument: true, sourcePages: true, tourDataJson: true,
+          select: { id: true, status: true, sourceDocument: true, sourcePages: true,
             existingTourId: true, createdTourId: true, confidence: true, reviewDraftAt: true, updatedAt: true,
             issues: { where: { resolved: false }, select: { id: true, type: true, field: true, reason: true, valueA: true, valueB: true, sourcePages: true, checkedAt: true } },
           },
@@ -105,6 +112,17 @@ export const catalogImportRouter = router({
         operations: { orderBy: { createdAt: "asc" }, select: { provider: true, model: true, operation: true, success: true, fallbackUsed: true, latencyMs: true, inputTokens: true, outputTokens: true, estimatedCost: true, error: true } },
       },
     });
+    // This query is polled, so only the few fields the list shows leave the database, never the whole candidates
+    // (long texts and prices of every tour): that traffic counts towards the database plan's monthly quota.
+    const summaries = records.length ? await ctx.db.$queryRaw<Array<{ id: string; data: CandidateListData }>>`
+      SELECT "id", jsonb_build_object(
+        'nameEs', "tourDataJson"->'nameEs', 'nameEn', "tourDataJson"->'nameEn', 'destination', "tourDataJson"->'destination',
+        'durationDays', "tourDataJson"->'durationDays', 'durationHours', "tourDataJson"->'durationHours',
+        'informational', "tourDataJson"->'informational', 'rulesVersion', "tourDataJson"->'rulesVersion',
+        'family', jsonb_build_object('isFamily', "tourDataJson"->'family'->'isFamily')
+      ) AS "data" FROM "CatalogImportTour" WHERE "importId" = ANY(${records.map((record) => record.id)})` : [];
+    const dataById = new Map(summaries.map((summary) => [summary.id, summary.data]));
+    const jobs = records.map((record) => ({ ...record, tours: record.tours.map((tour) => ({ ...tour, tourDataJson: dataById.get(tour.id) ?? null })) }));
     // Candidates stored under older automatic rules are brought up to date in the background (never while Claude
     // is still working on their document, and never over a reviewer's unapproved edits).
     const stale = jobs.filter((job) => job.status !== "PROCESSING").flatMap((job) => job.tours)

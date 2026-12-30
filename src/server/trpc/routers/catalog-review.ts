@@ -25,17 +25,21 @@ export const catalogReviewRouter = router({
     const [run, activeTours] = await Promise.all([
       ctx.db.catalogReviewRun.findFirst({ orderBy: { createdAt: "desc" }, include: {
         revisions: { orderBy: { tour: { nameEs: "asc" } }, select: {
-          id: true, status: true, error: true, appliedFields: true, appliedAt: true, proposalJson: true, estimatedCost: true,
+          id: true, status: true, error: true, appliedFields: true, appliedAt: true, estimatedCost: true,
           tour: { select: { id: true, nameEs: true, slug: true, status: true, destination: true } },
         } },
       } }),
       ctx.db.tour.count({ where: { isActive: true } }),
     ]);
+    // Polled: the proposals (whole tours) stay in the database, only the names of their changed groups are read.
+    const proposed = run ? await ctx.db.$queryRaw<Array<{ id: string; groups: ReviewGroup[] | null }>>`
+      SELECT "id", "proposalJson"->'groups' AS "groups" FROM "TourRevision" WHERE "runId" = ${run.id}` : [];
+    const groupsById = new Map(proposed.map((p) => [p.id, p.groups ?? []]));
     return {
       activeTours, claudeReady: isClaudeConfigured(),
       run: run && { id: run.id, status: run.status, createdAt: run.createdAt, completedAt: run.completedAt, lastError: run.lastError,
-        revisions: run.revisions.map(({ proposalJson, ...r }) => ({ ...r, estimatedCost: r.estimatedCost == null ? null : Number(r.estimatedCost),
-          groups: proposalJson ? proposalOf(proposalJson).groups : [] })) },
+        revisions: run.revisions.map((r) => ({ ...r, estimatedCost: r.estimatedCost == null ? null : Number(r.estimatedCost),
+          groups: groupsById.get(r.id) ?? [] })) },
     };
   }),
 

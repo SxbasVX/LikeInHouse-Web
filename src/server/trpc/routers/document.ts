@@ -1,5 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { revalidateTag } from "next/cache";
+import { CACHE_TAGS } from "@/server/lib/cache";
 import { router, publicProcedure, protectedProcedure, roleProtectedProcedure } from "../trpc";
 import { documentCreateSchema, documentUpdateSchema } from "@/lib/validators/document";
 
@@ -56,7 +58,9 @@ export const documentRouter = router({
     .mutation(async ({ ctx, input }) => {
       const existing = await ctx.db.document.findUnique({ where: { slug: input.slug } });
       if (existing) throw new TRPCError({ code: "CONFLICT", message: "Ya existe un documento con ese slug" });
-      return ctx.db.document.create({ data: input });
+      const doc = await ctx.db.document.create({ data: input });
+      revalidateTag(CACHE_TAGS.documents);
+      return doc;
     }),
 
   // Actualizar documento (admin)
@@ -73,7 +77,9 @@ export const documentRouter = router({
         if (slugTaken) throw new TRPCError({ code: "CONFLICT", message: "Ya existe un documento con ese slug" });
       }
 
-      return ctx.db.document.update({ where: { id }, data });
+      const doc = await ctx.db.document.update({ where: { id }, data });
+      revalidateTag(CACHE_TAGS.documents);
+      return doc;
     }),
 
   // Eliminar documento (admin)
@@ -83,6 +89,7 @@ export const documentRouter = router({
       const existing = await ctx.db.document.findUnique({ where: { id: input.id } });
       if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Documento no encontrado" });
       await ctx.db.document.delete({ where: { id: input.id } });
+      revalidateTag(CACHE_TAGS.documents);
       return { success: true };
     }),
 });
